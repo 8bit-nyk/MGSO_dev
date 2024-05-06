@@ -49,9 +49,9 @@ class PixelSelector
 {
 public:
 	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-	int makeMaps( const FrameHessian* const fh, float* map_out, float density, int recursionsLeft=1, float thFactor=1);
+	int makeMaps( const FrameHessian* const fh, float* map_out, float* mask, float density, int recursionsLeft=1, float thFactor=1);
 
-	PixelSelector(int w0, int h0, int w1, int w2, GlobalSettings& globalSettings);
+	PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, bool _active, GlobalSettings& globalSettings_);
 	~PixelSelector();
 
 	void makeThresTable(const FrameHessian* const fh);
@@ -62,8 +62,12 @@ private:
 			float* map_out, int pot, float thFactor=1);
 
 	GlobalSettings& globalSettings;
+	bool active;
 
 	unsigned char* randomPattern;
+
+	float minGradHistCut;
+	float minGradHistAdd;
 
 	// Table of minimum gradient threshold
 	float* ths;

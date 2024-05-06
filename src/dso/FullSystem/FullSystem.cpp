@@ -159,12 +159,16 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	std::copy(std::begin(globalCalib.hG), std::end(globalCalib.hG), std::begin(hG));
 
 	selectionMap = new float[wG[0]*hG[0]];
+	selectionMapDense = new float[wG[0]*hG[0]];
 
 	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (wG[0], hG[0], globalSettings_.pyrLevelsUsed);
 	coarseTracker = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
 	coarseTracker_forNewKF = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
 	coarseInitializer = std::make_unique<CoarseInitializer> (wG[0], hG[0], globalSettings_);
-	pixelSelector = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], globalSettings_);
+	pixelSelector = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
+		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, true, globalSettings_);
+	pixelSelectorDense = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
+		globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, false, globalSettings_);
 
 	statistics_lastNumOptIts=0;
 	statistics_numDroppedPoints=0;
@@ -225,6 +229,7 @@ FullSystem::~FullSystem()
 	}
 
 	delete[] selectionMap;
+	delete[] selectionMapDense;
 
 	for(FrameShell* s : allFrameHistory)
 		delete s;
@@ -236,6 +241,8 @@ FullSystem::~FullSystem()
 	delete coarseTracker_forNewKF;
 	coarseInitializer.reset();
 	pixelSelector.reset();
+	pixelSelectorDense.reset();
+
 	delete ef;
 }
 
@@ -1862,7 +1869,9 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 {
     dmvio::TimeMeasurement timeMeasurement("makeNewTraces");
 
-	int numPointsTotal = pixelSelector->makeMaps(newFrame, selectionMap,globalSettings.setting_desiredImmatureDensity);
+	int numPointsTotal = pixelSelector->makeMaps(newFrame, selectionMap, NULL, globalSettings.setting_desiredImmatureDensity);
+	int numPointsTotalDense = pixelSelectorDense->makeMaps(newFrame, selectionMapDense, selectionMap, globalSettings.setting_desiredImmatureDensity);
+
 
 	newFrame->pointHessians.reserve(numPointsTotal*1.2f);
 	//fh->pointHessiansInactive.reserve(numPointsTotal*1.2f);

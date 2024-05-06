@@ -171,6 +171,8 @@ struct GlobalSettings{
     // parameters controlling pixel selection
     float setting_minGradHistCut = 0.6;
     float setting_minGradHistAdd = 0.25;
+    float setting_minGradHistCutDense = 0.8;
+    float setting_minGradHistAddDense = 0.0;
     float setting_GradHistCorrect = 0.015625;
     float setting_gradDownweightPerLevel = 0.75;
     bool  setting_selectDirectionDistribution = true;

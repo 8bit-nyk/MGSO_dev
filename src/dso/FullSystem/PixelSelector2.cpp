@@ -46,13 +46,17 @@ namespace dso
  * @param w 	Width of image
  * @param h 	Height of image
  */
-PixelSelector::PixelSelector(int w0, int h0, int w1, int w2, GlobalSettings& globalSettings_):
+PixelSelector::PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, bool _active, GlobalSettings& globalSettings_):
 globalSettings(globalSettings_)
 {
 	wG0 = w0;
 	hG0 = h0;
 	wG1 = w1;
 	wG2 = w2;
+
+	minGradHistCut = _minGradHistCut;
+	minGradHistAdd = _minGradHistAdd;
+	active = _active;
 	
 	randomPattern = new unsigned char[w0*h0];
 	std::srand(3141592); // Want to be deterministic
@@ -205,7 +209,7 @@ void PixelSelector::makeThresTable(const FrameHessian* const fh)
 			}
 
 			// Calculate approximate threshold
-			ths[x+y*w32] = computeHistQuantile(gradHist, globalSettings.setting_minGradHistCut, num_hist_values) + globalSettings.setting_minGradHistAdd;
+			ths[x+y*w32] = computeHistQuantile(gradHist, minGradHistCut, num_hist_values) + minGradHistAdd;
 		}
 	}
 	
@@ -264,7 +268,7 @@ void PixelSelector::makeThresTable(const FrameHessian* const fh)
  */
 int PixelSelector::makeMaps(
 		const FrameHessian* const fh,
-		float* map_out, float density, int recursionsLeft, float thFactor)
+		float* map_out, float* mask, float density, int recursionsLeft, float thFactor)
 {
 	float numHave = 0;
 	float numWant = density;
@@ -303,7 +307,7 @@ int PixelSelector::makeMaps(
 				idealPotential);
 
 		currentPotential = idealPotential;
-		return makeMaps(fh,map_out, density, recursionsLeft-1, thFactor);
+		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor);
 	}
 	// Too many points if quotia < 0.25
 	else if(recursionsLeft>0 && quotia < 0.25)
@@ -321,7 +325,7 @@ int PixelSelector::makeMaps(
 				idealPotential);
 
 		currentPotential = idealPotential;
-		return makeMaps(fh,map_out, density, recursionsLeft-1, thFactor);
+		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor);
 	}
 
 	// Reduce number of points randomly if number of points 5% over quotia
@@ -356,32 +360,47 @@ int PixelSelector::makeMaps(
 	currentPotential = idealPotential;
 
 #ifdef GRAPHICAL_DEBUG
-	int w = wG0;
-	int h = hG0;
+	if(!active && mask!=NULL){
+		int w = wG0;
+		int h = hG0;
 
-	if (globalSettings.setting_render_displayImmatureTracking){
-		MinimalImageB3 img(w,h);
+		if (globalSettings.setting_render_displayImmatureTracking){
+			MinimalImageB3 img(w,h);
 
-		for(int i=0;i<w*h;i++)
-		{
-			float c = fh->dI[i][0]*0.7;
-			if(c>255) c=255;
-			img.at(i) = Vec3b(c,c,c);
-		}
-		if(!globalSettings.setting_disableAllDisplay) IOWrap::displayImage("Selector Image", &img);
-
-		for(int y=0; y<h;y++)
-			for(int x=0;x<w;x++)
+			for(int i=0;i<w*h;i++)
 			{
-				int i=x+y*w;
-				if(map_out[i] == 1)
-					img.setPixelCirc(x,y,Vec3b(0,255,0));
-				else if(map_out[i] == 2)
-					img.setPixelCirc(x,y,Vec3b(255,0,0));
-				else if(map_out[i] == 4)
-					img.setPixelCirc(x,y,Vec3b(0,0,255));
+				float c = fh->dI[i][0]*0.7;
+				if(c>255) c=255;
+				img.at(i) = Vec3b(c,c,c);
 			}
-		if(!globalSettings.setting_disableAllDisplay) IOWrap::displayImage("Selector Pixels", &img);
+			if(!globalSettings.setting_disableAllDisplay) IOWrap::displayImage("Selector Image", &img);
+
+			for(int y=0; y<h;y++)
+				for(int x=0;x<w;x++)
+				{
+					int i=x+y*w;
+					if(mask[i] == 1){
+						img.setPixelCirc(x,y,Vec3b(0,255,0));
+					}
+					else if(mask[i] == 2){
+						img.setPixelCirc(x,y,Vec3b(255,0,0));
+					}
+					else if(mask[i] == 4){
+						img.setPixelCirc(x,y,Vec3b(0,0,255));
+					}
+
+					if(map_out[i] == 1){
+						img.setPixelCirc(x,y,Vec3b(0,255,255));
+					}
+					else if(map_out[i] == 2){
+						img.setPixelCirc(x,y,Vec3b(255,255,0));
+					}
+					else if(map_out[i] == 4){
+						img.setPixelCirc(x,y,Vec3b(255,0,255));
+					}
+				}
+			if(!globalSettings.setting_disableAllDisplay) IOWrap::displayImage("Selector Pixels", &img);
+		}
 	}
 #endif
 

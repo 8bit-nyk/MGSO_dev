@@ -931,7 +931,8 @@ void CoarseInitializer::setFirst(CalibHessian* HCalib, FrameHessian* newFrameHes
 	// Attrach frame
 	firstFrame = newFrameHessian;
 
-	PixelSelector sel(w[0],h[0],w[1],w[2],globalSettings);
+	PixelSelector sel(w[0],h[0],w[1],w[2],
+		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, true, globalSettings);
 
 	// Stores positiions where points were selected to be
 	float* statusMap = new float[w[0]*h[0]];
@@ -945,7 +946,7 @@ void CoarseInitializer::setFirst(CalibHessian* HCalib, FrameHessian* newFrameHes
 		sel.currentPotential = 3;
 		int npts;
 		if(lvl == 0)
-			npts = sel.makeMaps(firstFrame, statusMap, densities[lvl]*w[0]*h[0], 1, 2);
+			npts = sel.makeMaps(firstFrame, statusMap, NULL, densities[lvl]*w[0]*h[0], 1, 2);
 		else
 			npts = makePixelStatus(firstFrame->dIp[lvl], statusMapB, w[lvl], h[lvl], densities[lvl]*w[0]*h[0], pixelSelectorSparsity);
 

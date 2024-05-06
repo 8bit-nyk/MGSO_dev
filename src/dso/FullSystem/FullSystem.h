@@ -309,7 +309,9 @@ private:
 	IndexThreadReduce<Vec10> treadReduce;
 
 	float* selectionMap;
+	float* selectionMapDense;
 	std::unique_ptr<PixelSelector> pixelSelector;
+	std::unique_ptr<PixelSelector> pixelSelectorDense;
 	std::unique_ptr<CoarseDistanceMap> coarseDistanceMap;
 
 	std::vector<FrameHessian*> frameHessians;			// ONLY changed in marginalizeFrame and addFrame.
