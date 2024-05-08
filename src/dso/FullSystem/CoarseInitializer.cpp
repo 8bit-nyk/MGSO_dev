@@ -932,7 +932,7 @@ void CoarseInitializer::setFirst(CalibHessian* HCalib, FrameHessian* newFrameHes
 	firstFrame = newFrameHessian;
 
 	PixelSelector sel(w[0],h[0],w[1],w[2],
-		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, true, globalSettings);
+		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, globalSettings);
 
 	// Stores positiions where points were selected to be
 	float* statusMap = new float[w[0]*h[0]];

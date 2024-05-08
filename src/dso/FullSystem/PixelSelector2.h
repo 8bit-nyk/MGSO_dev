@@ -49,9 +49,10 @@ class PixelSelector
 {
 public:
 	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
-	int makeMaps( const FrameHessian* const fh, float* map_out, float* mask, float density, int recursionsLeft=1, float thFactor=1);
+	int makeMaps( const FrameHessian* const fh, float* map_out, const float* mask, 
+	float density, int recursionsLeft=1, float thFactor=1, bool displaygui = true);
 
-	PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, bool _active, GlobalSettings& globalSettings_);
+	PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, GlobalSettings& globalSettings_);
 	~PixelSelector();
 
 	void makeThresTable(const FrameHessian* const fh);
@@ -59,10 +60,9 @@ public:
 	int currentPotential;
 private:
 	Eigen::Vector3i select(const FrameHessian* const fh,
-			float* map_out, int pot, float thFactor=1);
+			float* map_out, const float* mask, int pot, float thFactor=1);
 
 	GlobalSettings& globalSettings;
-	bool active;
 
 	unsigned char* randomPattern;
 

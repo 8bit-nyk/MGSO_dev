@@ -150,6 +150,7 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("setting_forceNoKFTranslationThresh", globalSettings.setting_forceNoKFTranslationThresh);
     set.registerArg("setting_minFramesBetweenKeyframes", globalSettings.setting_minFramesBetweenKeyframes);
     set.registerArg("setting_desiredImmatureDensity", globalSettings.setting_desiredImmatureDensity);
+    set.registerArg("setting_desiredImmatureDenseDensity", globalSettings.setting_desiredImmatureDenseDensity);
     set.registerArg("setting_desiredPointDensity", globalSettings.setting_desiredPointDensity);
     set.registerArg("setting_minFrames", globalSettings.setting_minFrames);
     set.registerArg("setting_maxFrames", globalSettings.setting_maxFrames);

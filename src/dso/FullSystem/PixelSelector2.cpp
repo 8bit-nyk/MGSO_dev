@@ -46,7 +46,7 @@ namespace dso
  * @param w 	Width of image
  * @param h 	Height of image
  */
-PixelSelector::PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, bool _active, GlobalSettings& globalSettings_):
+PixelSelector::PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, GlobalSettings& globalSettings_):
 globalSettings(globalSettings_)
 {
 	wG0 = w0;
@@ -56,7 +56,6 @@ globalSettings(globalSettings_)
 
 	minGradHistCut = _minGradHistCut;
 	minGradHistAdd = _minGradHistAdd;
-	active = _active;
 	
 	randomPattern = new unsigned char[w0*h0];
 	std::srand(3141592); // Want to be deterministic
@@ -268,7 +267,8 @@ void PixelSelector::makeThresTable(const FrameHessian* const fh)
  */
 int PixelSelector::makeMaps(
 		const FrameHessian* const fh,
-		float* map_out, float* mask, float density, int recursionsLeft, float thFactor)
+		float* map_out, const float* mask, float density, int recursionsLeft, float thFactor,
+		bool displaygui)
 {
 	float numHave = 0;
 	float numWant = density;
@@ -280,7 +280,7 @@ int PixelSelector::makeMaps(
 	if(fh != gradHistFrame) makeThresTable(fh);
 
 	// Select!
-	Eigen::Vector3i n = this->select(fh, map_out,currentPotential, thFactor);
+	Eigen::Vector3i n = this->select(fh, map_out, mask, currentPotential, thFactor);
 
 	// Sub-select!
 	numHave = n[0]+n[1]+n[2];
@@ -307,7 +307,7 @@ int PixelSelector::makeMaps(
 				idealPotential);
 
 		currentPotential = idealPotential;
-		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor);
+		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor, displaygui);
 	}
 	// Too many points if quotia < 0.25
 	else if(recursionsLeft>0 && quotia < 0.25)
@@ -325,7 +325,7 @@ int PixelSelector::makeMaps(
 				idealPotential);
 
 		currentPotential = idealPotential;
-		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor);
+		return makeMaps(fh,map_out, NULL, density, recursionsLeft-1, thFactor, displaygui);
 	}
 
 	// Reduce number of points randomly if number of points 5% over quotia
@@ -360,7 +360,7 @@ int PixelSelector::makeMaps(
 	currentPotential = idealPotential;
 
 #ifdef GRAPHICAL_DEBUG
-	if(!active && mask!=NULL){
+	if(displaygui){
 		int w = wG0;
 		int h = hG0;
 
@@ -379,14 +379,16 @@ int PixelSelector::makeMaps(
 				for(int x=0;x<w;x++)
 				{
 					int i=x+y*w;
-					if(mask[i] == 1){
-						img.setPixelCirc(x,y,Vec3b(0,255,0));
-					}
-					else if(mask[i] == 2){
-						img.setPixelCirc(x,y,Vec3b(255,0,0));
-					}
-					else if(mask[i] == 4){
-						img.setPixelCirc(x,y,Vec3b(0,0,255));
+					if (mask != NULL){
+						if(mask[i] == 1){
+							img.setPixelCirc(x,y,Vec3b(0,255,0));
+						}
+						else if(mask[i] == 2){
+							img.setPixelCirc(x,y,Vec3b(255,0,0));
+						}
+						else if(mask[i] == 4){
+							img.setPixelCirc(x,y,Vec3b(0,0,255));
+						}
 					}
 
 					if(map_out[i] == 1){
@@ -419,7 +421,7 @@ int PixelSelector::makeMaps(
  * @return Eigen::Vector3i 	Number of chosen points in each pyramid level
  */
 Eigen::Vector3i PixelSelector::select(const FrameHessian* const fh,
-		float* map_out, int pot, float thFactor)
+		float* map_out, const float* mask, int pot, float thFactor)
 {
 	Eigen::Vector3f const * const map0 = fh->dI;
 
@@ -551,24 +553,30 @@ Eigen::Vector3i PixelSelector::select(const FrameHessian* const fh,
 
 				if(bestIdx2>0)
 				{
-					map_out[bestIdx2] = 1;
-					bestVal3 = 1e10;
-					n2++;
+					if (mask == NULL || mask[bestIdx2] == 0){
+						map_out[bestIdx2] = 1;
+						bestVal3 = 1e10;
+						n2++;
+					}
 				}
 			}
 
 			if(bestIdx3>0)
 			{
-				map_out[bestIdx3] = 2;
-				bestVal4 = 1e10;
-				n3++;
+				if (mask == NULL || mask[bestIdx3] == 0){
+					map_out[bestIdx3] = 2;
+					bestVal4 = 1e10;
+					n3++;
+				}
 			}
 		}
 
 		if(bestIdx4>0)
 		{
-			map_out[bestIdx4] = 4;
-			n4++;
+			if (mask == NULL || mask[bestIdx4] == 0){
+				map_out[bestIdx4] = 4;
+				n4++;
+			}
 		}
 	}
 

@@ -166,9 +166,9 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	coarseTracker_forNewKF = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
 	coarseInitializer = std::make_unique<CoarseInitializer> (wG[0], hG[0], globalSettings_);
 	pixelSelector = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
-		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, true, globalSettings_);
+		globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, globalSettings_);
 	pixelSelectorDense = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
-		globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, false, globalSettings_);
+		globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, globalSettings_);
 
 	statistics_lastNumOptIts=0;
 	statistics_numDroppedPoints=0;
@@ -1869,8 +1869,8 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 {
     dmvio::TimeMeasurement timeMeasurement("makeNewTraces");
 
-	int numPointsTotal = pixelSelector->makeMaps(newFrame, selectionMap, NULL, globalSettings.setting_desiredImmatureDensity);
-	int numPointsTotalDense = pixelSelectorDense->makeMaps(newFrame, selectionMapDense, selectionMap, globalSettings.setting_desiredImmatureDensity);
+	int numPointsTotal = pixelSelector->makeMaps(newFrame, selectionMap, NULL, globalSettings.setting_desiredImmatureDensity, false);
+	int numPointsTotalDense = pixelSelectorDense->makeMaps(newFrame, selectionMapDense, selectionMap, globalSettings.setting_desiredImmatureDenseDensity);
 
 
 	newFrame->pointHessians.reserve(numPointsTotal*1.2f);
