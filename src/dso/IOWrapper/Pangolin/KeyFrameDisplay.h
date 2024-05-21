@@ -51,6 +51,7 @@ struct InputPointSparse
 	float idepth;
 	float idepth_hessian;
 	float relObsBaseline;
+	float immature_quality;
 	int numGoodRes;
 	unsigned char color[ppp];
 
@@ -82,7 +83,7 @@ public:
 	void setFromPose(const Sophus::SE3d& pose, CalibHessian* HCalib);
 
 	// copies & filters internal data to GL buffer for rendering. if nothing to do: does nothing.
-	bool refreshPC(bool canRefresh, float scaledTH, float absTH, int mode, float minBS, int sparsity);
+	bool refreshPC(bool canRefresh, float scaledTH, float absTH, int mode, float minBS, float immaturequality, int sparsity);
 
 	// renders cam & pointcloud.
 	void drawCam(float lineWidth = 1, float* color = 0, float sizeFactor=1);
@@ -105,7 +106,7 @@ private:
 	float fxi,fyi,cxi,cyi;
 	int width, height;
 
-	float my_scaledTH, my_absTH, my_scale;
+	float my_scaledTH, my_absTH, my_scale, my_immatureQuality;
 	int my_sparsifyFactor;
 	int my_displayMode;
 	float my_minRelBS;

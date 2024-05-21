@@ -173,6 +173,7 @@ private:
 	bool settings_showDrawPC;
 	bool settings_showOnlyActive;
 	float settings_minRelBS;
+	float settings_minImmatureQuality;
 	int settings_sparsity;
 
 

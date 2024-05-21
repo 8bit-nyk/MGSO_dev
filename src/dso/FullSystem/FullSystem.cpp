@@ -685,10 +685,16 @@ void FullSystem::traceNewCoarse(FrameHessian* fh)
 			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_GOOD) trace_good++;
 			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_BADCONDITION) trace_badcondition++;
 			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_OOB) trace_oob++;
-			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER) trace_out++;
+			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER ||
+				ph->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER_OUT) trace_out++;
 			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_SKIPPED) trace_skip++;
 			if(ph->lastTraceStatus==ImmaturePointStatus::IPS_UNINITIALIZED) trace_uninitialized++;
 			trace_total++;
+		}
+
+		for(ImmaturePoint* ph : host->immaturePointsDense) // For all immature points in active host frame
+		{
+			ph->traceOn(fh, KRKi, Kt, aff, &Hcalib, !setting_debugout_runquiet ); // trace the immature point
 		}
 	}
 
@@ -788,7 +794,8 @@ void FullSystem::activatePointsMT()
 
 			// ============== Delete invalid immature points ===================
 			// Delete points that have never been traced successfully, or that are outlier on the last trace.
-			if(!std::isfinite(ph->idepth_max) || ph->lastTraceStatus == IPS_OUTLIER)
+			if(!std::isfinite(ph->idepth_max) || ph->lastTraceStatus == IPS_OUTLIER ||
+			ph->lastTraceStatus == IPS_OUTLIER_OUT)
 			{
 				// immature_invalid_deleted++;
 				delete ph;
@@ -797,6 +804,9 @@ void FullSystem::activatePointsMT()
 			}
 
 			// Activate only if this is true.
+			// Don't activate if immature point outlier or unintialized
+			// Activate if immature point was
+			// traced along a good path, has good energy quality, and realistic depth
 			bool canActivate = (ph->lastTraceStatus == IPS_GOOD
 					|| ph->lastTraceStatus == IPS_SKIPPED
 					|| ph->lastTraceStatus == IPS_BADCONDITION
@@ -808,7 +818,8 @@ void FullSystem::activatePointsMT()
 			// if I cannot activate the point, skip it. Maybe also delete it.
 			if(!canActivate)
 			{
-				// if point will be out afterwards, delete it instead.
+				// if point will be out afterwards due 
+				// to being oob or in a deleted frame, delete it instead
 				if(ph->host->flaggedForMarginalization || ph->lastTraceStatus == IPS_OOB)
 				{
 					// immature_notReady_deleted++;
@@ -829,6 +840,7 @@ void FullSystem::activatePointsMT()
 
 			if((u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
 			{
+				// Find distance to closest point
 				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
 				if(dist>=currentMinActDist * ph->my_type) // check if point meets density requirements
@@ -841,6 +853,55 @@ void FullSystem::activatePointsMT()
 			{
 				delete ph;
 				host->immaturePoints[i]=0;
+			}
+		}
+
+		for(unsigned int i=0;i<host->immaturePointsDense.size();i+=1) // for every immature point in the frame
+		{
+			ImmaturePoint* ph = host->immaturePointsDense[i];
+			ph->idxInImmaturePoints = i;
+
+			if(!std::isfinite(ph->idepth_max) || ph->lastTraceStatus == IPS_OUTLIER ||
+			ph->lastTraceStatus == IPS_OUTLIER_OUT)
+			{
+				delete ph;
+				host->immaturePointsDense[i]=0;
+				continue;
+			}
+
+
+			// Activate only if this is true.
+			bool canActivate = (ph->lastTraceStatus == IPS_GOOD
+					|| ph->lastTraceStatus == IPS_SKIPPED
+					|| ph->lastTraceStatus == IPS_BADCONDITION
+					|| ph->lastTraceStatus == IPS_OOB )
+							&& ph->lastTracePixelInterval < 8
+							&& ph->quality > globalSettings.setting_minTraceQuality
+							&& (ph->idepth_max+ph->idepth_min) > 0;
+
+			// if cannot activate the point, skip it. Maybe also delete it.
+			if(!canActivate)
+			{
+				// if point will be out afterwards, delete it instead.
+				if(ph->host->flaggedForMarginalization || ph->lastTraceStatus == IPS_OOB)
+				{
+					// immature_notReady_deleted++;
+					delete ph;
+					host->immaturePointsDense[i]=0;
+				}
+				// immature_notReady_skipped++;
+				continue;
+			}
+
+
+			Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*(0.5f*(ph->idepth_max+ph->idepth_min));
+			int u = ptp[0] / ptp[2] + 0.5f;
+			int v = ptp[1] / ptp[2] + 0.5f;
+
+			if((!u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
+			{
+				delete ph;
+				host->immaturePointsDense[i]=0;
 			}
 		}
 	}
@@ -867,8 +928,10 @@ void FullSystem::activatePointsMT()
 		if(newpoint != 0 && newpoint != (PointHessian*)((long)(-1)))
 		{
 			// Add new point into the optimization and active point list
+			// Remove point from immature point list
 			newpoint->host->immaturePoints[ph->idxInImmaturePoints]=0;
-			newpoint->host->pointHessians.push_back(newpoint); // add active point
+			// Add active point
+			newpoint->host->pointHessians.push_back(newpoint);
 			ef->insertPoint(newpoint);
 			for(PointFrameResidual* r : newpoint->residuals)
 				ef->insertResidual(r);
@@ -895,6 +958,16 @@ void FullSystem::activatePointsMT()
 			{
 				host->immaturePoints[i] = host->immaturePoints.back();
 				host->immaturePoints.pop_back();
+				i--;
+			}
+		}
+
+		for(int i=0;i<(int)host->immaturePointsDense.size();i++)
+		{
+			if(host->immaturePointsDense[i]==0)
+			{
+				host->immaturePointsDense[i] = host->immaturePointsDense.back();
+				host->immaturePointsDense.pop_back();
 				i--;
 			}
 		}
@@ -1883,12 +1956,17 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 	for(int x=PATTERNPADDING+1;x<wG[0]-PATTERNPADDING-2;x++)
 	{
 		int i = x+y*wG[0];
-		if(selectionMap[i]==0) continue;
 
-		ImmaturePoint* impt = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
-		if(!std::isfinite(impt->energyTH)) delete impt;
-		else newFrame->immaturePoints.push_back(impt);
-
+		if(selectionMap[i]!=0){
+			ImmaturePoint* impt = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
+			if(!std::isfinite(impt->energyTH)) delete impt;
+			else newFrame->immaturePoints.push_back(impt);
+		}
+		else if (selectionMapDense[i]!=0){
+			ImmaturePoint* imptd = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
+			if(!std::isfinite(imptd->energyTH)) delete imptd;
+			else newFrame->immaturePointsDense.push_back(imptd);
+		}
 	}
 	//printf("MADE %d IMMATURE POINTS!\n", (int)newFrame->immaturePoints.size());
 }

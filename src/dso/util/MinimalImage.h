@@ -128,6 +128,22 @@ public:
 		}
 	}
 
+	inline void setPixelCross(const int &u, const int &v, T val)
+	{
+		for(int i=-1;i<=1;i++)
+		{
+			at(u+3,v+i) = val;
+			at(u-3,v+i) = val;
+			at(u+2,v+i) = val;
+			at(u-2,v+i) = val;
+
+			at(u+i,v-3) = val;
+			at(u+i,v+3) = val;
+			at(u+i,v-2) = val;
+			at(u+i,v+2) = val;
+		}
+	}
+
 
 protected:
 	bool ownData;

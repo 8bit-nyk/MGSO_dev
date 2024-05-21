@@ -55,6 +55,7 @@ KeyFrameDisplay::KeyFrameDisplay(int w, int h) :
 	camToWorld(SE3()),
 	needRefresh(true),
 	my_scaledTH(1e10),
+	my_immatureQuality(1e10),
 	my_absTH(1e10),
 	my_displayMode(1),
 	my_minRelBS(0),
@@ -105,6 +106,7 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 
 	// add all traces, inlier and outlier points.
 	int npoints = 	fh->immaturePoints.size() +
+					fh->immaturePointsDense.size() +
 					fh->pointHessians.size() +
 					fh->pointHessiansMarginalized.size() +
 					fh->pointHessiansOut.size();
@@ -121,6 +123,12 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 	numSparsePoints=0;
 	for(ImmaturePoint* p : fh->immaturePoints)
 	{
+		if (p->lastTraceStatus==ImmaturePointStatus::IPS_OOB ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_BADCONDITION ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_UNINITIALIZED)
+			continue;
+
 		for(int i=0;i<PATTERNNUM;i++){
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
@@ -138,8 +146,41 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		pc[numSparsePoints].idepth = (p->idepth_max+p->idepth_min)*0.5f;
 		pc[numSparsePoints].idepth_hessian = 1000;
 		pc[numSparsePoints].relObsBaseline = 0;
+		pc[numSparsePoints].immature_quality = p->quality;
 		pc[numSparsePoints].numGoodRes = 1;
 		pc[numSparsePoints].status = 0;
+
+		numSparsePoints++;
+	}
+
+	for(ImmaturePoint* p : fh->immaturePointsDense)
+	{
+		if (p->lastTraceStatus==ImmaturePointStatus::IPS_OOB ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_BADCONDITION ||
+			p->lastTraceStatus==ImmaturePointStatus::IPS_UNINITIALIZED)
+			continue;
+
+		for(int i=0;i<PATTERNNUM;i++){
+			pc[numSparsePoints].color[i] = p->color[i];
+			if(p->colourValid){
+				pc[numSparsePoints].colourValid = true;
+				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+			} else {
+				pc[numSparsePoints].colourValid = false;
+			}
+		}
+
+		pc[numSparsePoints].u = p->u;
+		pc[numSparsePoints].v = p->v;
+		pc[numSparsePoints].idepth = (p->idepth_max+p->idepth_min)*0.5f;
+		pc[numSparsePoints].idepth_hessian = 1000;
+		pc[numSparsePoints].relObsBaseline = 0;
+		pc[numSparsePoints].immature_quality = p->quality;
+		pc[numSparsePoints].numGoodRes = 1;
+		pc[numSparsePoints].status = 4;
 
 		numSparsePoints++;
 	}
@@ -163,6 +204,7 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		pc[numSparsePoints].idepth = p->idepth_scaled;
 		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
 		pc[numSparsePoints].idepth_hessian = p->idepth_hessian;
+		pc[numSparsePoints].immature_quality = 1000;
 		pc[numSparsePoints].numGoodRes =  0;
 		pc[numSparsePoints].status=1;
 
@@ -188,6 +230,7 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		pc[numSparsePoints].idepth = p->idepth_scaled;
 		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
 		pc[numSparsePoints].idepth_hessian = p->idepth_hessian;
+		pc[numSparsePoints].immature_quality = 1000;
 		pc[numSparsePoints].numGoodRes =  0;
 		pc[numSparsePoints].status=2;
 
@@ -213,6 +256,7 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		pc[numSparsePoints].idepth = p->idepth_scaled;
 		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
 		pc[numSparsePoints].idepth_hessian = p->idepth_hessian;
+		pc[numSparsePoints].immature_quality = 1000;
 		pc[numSparsePoints].numGoodRes =  0;
 		pc[numSparsePoints].status=3;
 		
@@ -232,12 +276,13 @@ KeyFrameDisplay::~KeyFrameDisplay()
 		delete[] originalInputSparse;
 }
 
-bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, int mode, float minBS, int sparsity)
+bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, int mode, float minBS, float immaturequality, int sparsity)
 {
 	if(canRefresh)
 	{
 		needRefresh = needRefresh ||
 				my_scaledTH != scaledTH ||
+				my_immatureQuality != immaturequality ||
 				my_absTH != absTH ||
 				my_displayMode != mode ||
 				my_minRelBS != minBS ||
@@ -248,6 +293,7 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 	needRefresh=false;
 
 	my_scaledTH = scaledTH;
+	my_immatureQuality = immaturequality;
 	my_absTH = absTH;
 	my_displayMode = mode;
 	my_minRelBS = minBS;
@@ -281,12 +327,17 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 		float depth4 = depth*depth; depth4 *= depth4;
 		float var = (1.0f / (originalInputSparse[i].idepth_hessian+0.01));
 
-		if(var * depth4 > my_scaledTH) continue;
+		if ((originalInputSparse[i].status == 0) || (originalInputSparse[i].status == 4)){
+			// Immature points are instead filtered using their quality
+			if(originalInputSparse[i].immature_quality < immaturequality) continue;
+		} else {
+			// All immature points have a placeholder idepthHessian and relObsBaseline, so they are excluded from this check
+			if(originalInputSparse[i].immature_quality < immaturequality) continue;
+			if(var * depth4 > my_scaledTH) continue;
+			if(var > my_absTH) continue;
+			if((originalInputSparse[i].relObsBaseline < my_minRelBS)) continue;
+		}
 
-		if(var > my_absTH) continue;
-
-		// All immature points have a placeholder relObsBaseline of 0, so they are excluded from this check
-		if((originalInputSparse[i].relObsBaseline < my_minRelBS) && (originalInputSparse[i].status != 0)) continue;
 		bool useColour = originalInputSparse[i].colourValid;
 
 		for(int pnt=0;pnt<PATTERNNUM;pnt++)
@@ -332,6 +383,13 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 					tmpColorBuffer[vertexBufferNumPoints][0] = (51 + (color_intensity/6)*4)/4;
 					tmpColorBuffer[vertexBufferNumPoints][1] = (51 + (color_intensity/6)*4)/4;
 					tmpColorBuffer[vertexBufferNumPoints][2] = 51 + (color_intensity/6)*4;
+				}
+				else if(originalInputSparse[i].status==4) // Untracked Immature Point
+				{
+					// magenta
+					tmpColorBuffer[vertexBufferNumPoints][0] = 81 + (color_intensity/4)*2;
+					tmpColorBuffer[vertexBufferNumPoints][1] = (81 + (color_intensity/4)*2)/2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 81 + (color_intensity/4)*2;
 				}
 				else
 				{

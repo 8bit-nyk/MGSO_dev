@@ -141,12 +141,13 @@ void FrameHessian::release()
 	for(unsigned int i=0;i<pointHessiansMarginalized.size();i++) delete pointHessiansMarginalized[i];
 	for(unsigned int i=0;i<pointHessiansOut.size();i++) delete pointHessiansOut[i];
 	for(unsigned int i=0;i<immaturePoints.size();i++) delete immaturePoints[i];
-
+	for(unsigned int i=0;i<immaturePointsDense.size();i++) delete immaturePointsDense[i];
 
 	pointHessians.clear();
 	pointHessiansMarginalized.clear();
 	pointHessiansOut.clear();
 	immaturePoints.clear();
+	immaturePointsDense.clear();
 }
 
 

@@ -74,7 +74,10 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}
 
 
-		gradH += ptc.tail<2>() * ptc.tail<2>().transpose(); // 2 by 2 matrix of summed dx^2 + dy^2 values
+		// 2 by 2 outer product matrix
+		// [I_dx^2 I_dx*I_dxy]
+		// [I_dx*I_dxy I_dy^2]
+		gradH += ptc.tail<2>() * ptc.tail<2>().transpose(); 
 		// Weights for gradient-dependent weighting
 		weights[idx] = sqrtf(globalSettings.setting_outlierTHSumComponent / (globalSettings.setting_outlierTHSumComponent + ptc.tail<2>().squaredNorm()));
 	}
@@ -97,6 +100,8 @@ ImmaturePoint::~ImmaturePoint()
 /**
  * @brief Traces the points as the frames progress
  * 
+ * Only the depth of the point is updated
+ * 
  * Steps:
  * 1. Project (u,v) point assuming min and max depth
  * 2. Search along line between the max and min depth points uniformly for lowest energy
@@ -115,7 +120,9 @@ ImmaturePoint::~ImmaturePoint()
  */
 ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hostToFrame_KRKi, const Vec3f &hostToFrame_Kt, const Vec2f& hostToFrame_affine, CalibHessian* HCalib, bool debugPrint)
 {
-	if(lastTraceStatus == ImmaturePointStatus::IPS_OOB) return lastTraceStatus;
+	// Do not trace immature points that are OOB
+	if(lastTraceStatus == ImmaturePointStatus::IPS_OOB ||
+		lastTraceStatus == ImmaturePointStatus::IPS_OUTLIER_OUT) return lastTraceStatus;
 
 	float maxPixSearch = (wG0+hG0)*globalSettings.setting_maxPixSearch;
 
@@ -126,13 +133,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 				idepth_min, idepth_max,
 				hostToFrame_Kt[0],hostToFrame_Kt[1],hostToFrame_Kt[2]);
 
-	// ============== Project assumming min and max depth. Return if one of them is OOB ===================
-	Vec3f pr = hostToFrame_KRKi * Vec3f(u,v,1); // Unproject (u,v) (depth does not matter for rotation), rotate, and the re-project
-	
-	// Translation is dependent on depth, which is unknown, so depth must be estimated
-	Vec3f ptpMin = pr + hostToFrame_Kt*idepth_min;	// Translate rotated (u,v) point assuming depth is idepth_min
-	float uMin = ptpMin[0] / ptpMin[2];
-	float vMin = ptpMin[1] / ptpMin[2];
+	// ============== Check if points are OOB. Project assumming min and max depth and then check bounds ===================
 
 	// Find the maximum size of the pattern
     Mat22f Rplane = hostToFrame_KRKi.topLeftCorner<2,2>();
@@ -141,6 +142,8 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
     Vec2f rotatetPattern[MAX_RES_PER_POINT];
     for(int idx=0;idx<PATTERNNUM;idx++)
     {
+		// Calculate the new u,v positions of the pattern
+		// Calculations done on viewing plane, so depth is assumed to be zero
         rotatetPattern[idx] = Rplane * Vec2f(PATTERNP[idx][0], PATTERNP[idx][1]);
         int absX = (int) abs(rotatetPattern[idx][0]);
         int absY = (int) abs(rotatetPattern[idx][1]);
@@ -154,6 +157,15 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
     boundU = std::max(boundU, realBoundU);
     boundV = std::max(boundV, realBoundV);
 
+	// Unproject (u,v) (depth does not matter for rotation), rotate, and the re-project
+	Vec3f pr = hostToFrame_KRKi * Vec3f(u,v,1); 
+	
+	// Do min depth first
+	// Translation is dependent on depth, which is unknown, so depth must be estimated
+	Vec3f ptpMin = pr + hostToFrame_Kt*idepth_min;	// Translate rotated (u,v) point assuming depth is idepth_min
+
+	float uMin = ptpMin[0] / ptpMin[2];
+	float vMin = ptpMin[1] / ptpMin[2];
 	if(!(uMin > boundU && vMin > boundV && uMin < wG0-boundU-1 && vMin < hG0-boundV-1)) // Pattern is OOB
 	{
 		if(debugPrint && !globalSettings.no_Immature_debugMessage)
@@ -163,11 +175,12 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		return lastTraceStatus = ImmaturePointStatus::IPS_OOB;
 	}
 
+	// Now do max depth
 	float dist;
 	float uMax;
 	float vMax;
 	Vec3f ptpMax;
-	if(std::isfinite(idepth_max))
+	if(std::isfinite(idepth_max)) // If last max depth was valid
 	{
 		ptpMax = pr + hostToFrame_Kt*idepth_max; // Repeat, but assuming the depth is idepth_max
 		uMax = ptpMax[0] / ptpMax[2];
@@ -223,22 +236,19 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		assert(dist>0);
 	}
 
-	if(!(idepth_min<0 || (ptpMin[2]>0.75 && ptpMin[2]<1.5))) // set OOB if scale is too big
-	{
-		if(debugPrint && !globalSettings.no_Immature_debugMessage)
-			printf("OOB SCALE %f %f %f!\n", uMax, vMax,  ptpMin[2]);
-		lastTraceUV = Vec2f(-1,-1);
-		lastTracePixelInterval=0;
-		return lastTraceStatus = ImmaturePointStatus::IPS_OOB;
-	}
-
-
-	// ============== compute error-bounds on result in pixel. if the new interval is not at least 1/2 of the old, SKIP ===================
+	// ============== compute error-bounds on result in pixel ===================
 	float dx = globalSettings.setting_trace_stepsize*(uMax-uMin);
 	float dy = globalSettings.setting_trace_stepsize*(vMax-vMin);
 
+	// I_dx^2*dx^2 + 2*dx*dy*I_dx*I_dy + I_dy^2*dy^2
 	float a_err = (Vec2f(dx,dy).transpose() * gradH * Vec2f(dx,dy));
-	float b_err = (Vec2f(dy,-dx).transpose() * gradH * Vec2f(dy,-dx)); // Perpendicular to a going clockwise
+	// I_dx^2*dy^2 + I_dx*I_dy(dx^2+dy^2) + I_dy^2*dx^2
+	float b_err = (Vec2f(dy,-dx).transpose() * gradH * Vec2f(dy,-dx));
+	// errorInPixel is a function that grows extremely fast if the dx/dy isn't
+	// aligned with I_dx/Id_y or it's opposite direction
+	// It measures the alignment with the pixel derivative
+	// Searching along the pixel edge should be difficult, 
+	// so the point is considered IPS_BADCONDITION if the alignment too off
 	float errorInPixel = 0.2f + 0.2f * (a_err+b_err) / a_err;
 
 	if(errorInPixel*globalSettings.setting_trace_minImprovementFactor > dist && std::isfinite(idepth_max))
@@ -254,6 +264,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 
 
 	// ============== do the discrete search ===================
+	// Find a good starting point for the Gauss Newton optimization
 	dx /= dist;
 	dy /= dist;
 
@@ -289,7 +300,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		return lastTraceStatus = ImmaturePointStatus::IPS_OOB;
 	}
 
-	// Start searching starting from the uMin,vMin values
+	// Start linearly searching starting from the uMin, vMin values
 	// Get point between the min and max depth points with the lowest energy
 	float errors[100];
 	float bestU=0, bestV=0, bestEnergy=1e10;
@@ -327,11 +338,13 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		pty+=dy;
 	}
 
-	// Find best score outside a +-2px radius.
+	// Find best score outside the min trace test radius.
 	float secondBest=1e10;
 	for(int i=0;i<numSteps;i++)
 	{
-		if((i < bestIdx-globalSettings.setting_minTraceTestRadius || i > bestIdx+globalSettings.setting_minTraceTestRadius) && errors[i] < secondBest)
+		if((i < bestIdx-globalSettings.setting_minTraceTestRadius 
+			|| i > bestIdx+globalSettings.setting_minTraceTestRadius) 
+			&& errors[i] < secondBest)
 			secondBest = errors[i];
 	}
 	float newQuality = secondBest / bestEnergy;
@@ -339,6 +352,8 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 
 
 	// ============== do Gauss Newton optimization ===================
+	// Use starting point from linear search
+	// 2D search is done instead of 3D projected search
 	float uBak=bestU, vBak=bestV, gnstepsize=1, stepBack=0;
 	if(globalSettings.setting_trace_GNIterations>0) bestEnergy = 1e5;
 	int gnStepsGood=0, gnStepsBad=0;
@@ -362,13 +377,18 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 			Vec3f hitColor = getInterpolatedElement33(frame->dI, posU, posV, wG0);
 
 			if(!std::isfinite((float)hitColor[0])) {energy+=1e5; continue;}
+			// r = (I_j[u_j,v_j] - b_j) - a_j/a_i * (I_i[u_i,v_i] - b_i)
+			// u_j = u_i + dx*d, v_j = v_i + dy*d
 			float residual = hitColor[0] - (hostToFrame_affine[0] * color[idx] + hostToFrame_affine[1]);
+			// dr/dd = dI_j/dx*dx + dI_j/dy*dy
 			float dResdDist = dx*hitColor[1] + dy*hitColor[2]; // Calculate derivative for GN
 			float hw = fabs(residual) < globalSettings.setting_huberTH ? 1 : globalSettings.setting_huberTH / fabs(residual);
 
+			// Calculate GN variables
 			H += hw*dResdDist*dResdDist; 
 			b += hw*residual*dResdDist;
 
+			// Calculate energy
 			energy += weights[idx]*weights[idx]*hw*residual*residual*(2-hw);
 		}
 
@@ -390,6 +410,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 			// Step towards to optimal point
 			gnStepsGood++;
 
+			// Solve GN
 			float step = -gnstepsize*b/H;
 			if(step < -0.5) step = -0.5;
 			else if(step > 0.5) step = 0.5;
@@ -423,23 +444,34 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		lastTracePixelInterval=0;
 		lastTraceUV = Vec2f(-1,-1);
 		if(lastTraceStatus == ImmaturePointStatus::IPS_OUTLIER)
-			return lastTraceStatus = ImmaturePointStatus::IPS_OOB;
+			return lastTraceStatus = ImmaturePointStatus::IPS_OUTLIER_OUT;
 		else
 			return lastTraceStatus = ImmaturePointStatus::IPS_OUTLIER;
 	}
 
 
 	// ============== set new interval for idepth_min and idepth_max===================
-	if(dx*dx>dy*dy)
-	{
-		idepth_min = (pr[2]*(bestU-errorInPixel*dx) - pr[0]) / (hostToFrame_Kt[0] - hostToFrame_Kt[2]*(bestU-errorInPixel*dx));
-		idepth_max = (pr[2]*(bestU+errorInPixel*dx) - pr[0]) / (hostToFrame_Kt[0] - hostToFrame_Kt[2]*(bestU+errorInPixel*dx));
-	}
-	else
-	{
-		idepth_min = (pr[2]*(bestV-errorInPixel*dy) - pr[1]) / (hostToFrame_Kt[1] - hostToFrame_Kt[2]*(bestV-errorInPixel*dy));
-		idepth_max = (pr[2]*(bestV+errorInPixel*dy) - pr[1]) / (hostToFrame_Kt[1] - hostToFrame_Kt[2]*(bestV+errorInPixel*dy));
-	}
+	// depth can be calculated from either the x or y direction
+	// u_j = (r_x+t_x*p_-1) / (r_z+t_z*p_-1)
+	// p_-1 = (u_j*r_z - r_x) / (t_x - u_j*t_z)
+
+	// v_j = (r_y+t_y*p_-1) / (r_z+t_z*p_-1)
+	// p_-1 = (v_j*r_z - r_y) / (t_y - v_j*t_z)
+
+	float dx_dy_ratio = (dx*dx/(dy*dy+dx*dx));
+	idepth_min = (dx_dy_ratio)*
+		(pr[2]*(bestU-errorInPixel*dx) - pr[0]) / 
+		(hostToFrame_Kt[0] - hostToFrame_Kt[2]*(bestU-errorInPixel*dx)) +
+		(1-dx_dy_ratio)*
+		(pr[2]*(bestV-errorInPixel*dy) - pr[1]) / 
+		(hostToFrame_Kt[1] - hostToFrame_Kt[2]*(bestV-errorInPixel*dy));
+
+	idepth_max = (dx_dy_ratio)*
+		(pr[2]*(bestU+errorInPixel*dx) - pr[0]) / 
+		(hostToFrame_Kt[0] - hostToFrame_Kt[2]*(bestU+errorInPixel*dx)) +
+		(1-dx_dy_ratio)*
+		(pr[2]*(bestV+errorInPixel*dy) - pr[1]) / 
+		(hostToFrame_Kt[1] - hostToFrame_Kt[2]*(bestV+errorInPixel*dy));
 	if(idepth_min > idepth_max) std::swap<float>(idepth_min, idepth_max);
 
 
@@ -458,66 +490,10 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 	return lastTraceStatus = ImmaturePointStatus::IPS_GOOD;
 }
 
-
-float ImmaturePoint::getdPixdd(
-		CalibHessian *  HCalib,
-		ImmaturePointTemporaryResidual* tmpRes,
-		float idepth)
-{
-	FrameFramePrecalc* precalc = &(host->targetPrecalc[tmpRes->target->idx]);
-	const Vec3f &PRE_tTll = precalc->PRE_tTll;
-	float drescale, u=0, v=0, new_idepth;
-	float Ku, Kv;
-	Vec3f KliP;
-
-	projectPoint(this->u,this->v, idepth, 0, 0, HCalib,
-			precalc->PRE_RTll, PRE_tTll, drescale, u, v, Ku, Kv, KliP, new_idepth, wG0, hG0);
-
-	float dxdd = (PRE_tTll[0]-PRE_tTll[2]*u)*HCalib->fxl();
-	float dydd = (PRE_tTll[1]-PRE_tTll[2]*v)*HCalib->fyl();
-	return drescale*sqrtf(dxdd*dxdd + dydd*dydd);
-}
-
-
-float ImmaturePoint::calcResidual(
-		CalibHessian *  HCalib, const float outlierTHSlack,
-		ImmaturePointTemporaryResidual* tmpRes,
-		float idepth)
-{
-	FrameFramePrecalc* precalc = &(host->targetPrecalc[tmpRes->target->idx]);
-
-	float energyLeft=0;
-	const Eigen::Vector3f* dIl = tmpRes->target->dI;
-	const Mat33f &PRE_KRKiTll = precalc->PRE_KRKiTll;
-	const Vec3f &PRE_KtTll = precalc->PRE_KtTll;
-	Vec2f affLL = precalc->PRE_aff_mode;
-
-	for(int idx=0;idx<PATTERNNUM;idx++)
-	{
-		float Ku, Kv;
-		if(!projectPoint(this->u+PATTERNP[idx][0], this->v+PATTERNP[idx][1], idepth, PRE_KRKiTll, PRE_KtTll, Ku, Kv, wG0, hG0))
-			{return 1e10;}
-
-		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, wG0));
-		if(!std::isfinite((float)hitColor[0])) {return 1e10;}
-
-		float residual = hitColor[0] - (affLL[0] * color[idx] + affLL[1]);
-
-		float hw = fabsf(residual) < globalSettings.setting_huberTH ? 1 : globalSettings.setting_huberTH / fabsf(residual);
-		energyLeft += weights[idx]*weights[idx]*hw *residual*residual*(2-hw);
-	}
-
-	if(energyLeft > energyTH*outlierTHSlack)
-	{
-		energyLeft = energyTH*outlierTHSlack;
-	}
-	return energyLeft;
-}
-
 /**
  * @brief Calculate some residual values for the immature points
  * 
- * Will not calculate the Hessian
+ * Will only calculate the depth Hessian
  * Calculates the energy residual and values that are helpful for point optimizations
  * 
  * @param HCalib 			Calibration matrices
@@ -574,7 +550,14 @@ double ImmaturePoint::linearizeResidual(
 		float hw = fabsf(residual) < globalSettings.setting_huberTH ? 1 : globalSettings.setting_huberTH / fabsf(residual);
 		energyLeft += weights[idx]*weights[idx]*hw *residual*residual*(2-hw);
 
-		// depth derivatives.
+		// Depth derivative
+		// r = (I_j[u_j,v_j] - b_j) - a_j/a_i * (I_i[u_i,v_i] - b_i)
+		// ptp = RK[u,v,1]^T+tp
+		// u_j = f_x*ptp_x/ptp_z+c_x, v_j = f_y*ptp_y/ptp_z+c_y
+
+		// dr/dp = dI_j/du_j*du_j/dp + dI_j/dv_j*dv_j/dp
+		// du_j/dp = f_x/ptp_z * (t_x+t_z*(ptp_x/ptp_z))
+		// dv_j/dp = f_y/ptp_z * (t_y+t_z*(ptp_y/ptp_z))
 		float dxInterp = hitColor[1]*HCalib->fxl();
 		float dyInterp = hitColor[2]*HCalib->fyl();
 		float d_idepth = derive_idepth(PRE_tTll, u, v, dx, dy, dxInterp, dyInterp, drescale);
