@@ -57,6 +57,7 @@ globalSettings(globalSettings_)
 	// Set static values & initialization.
 	u = rawPoint->u;
 	v = rawPoint->v;
+	databaseID = rawPoint->databaseID;
 	assert(std::isfinite(rawPoint->idepth_max));
 	// idepth_init = rawPoint->idepth_GT;
 
@@ -252,6 +253,51 @@ void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 }
 
 /**
+ * @brief Sets up NN map
+ * 
+ */
+void FrameHessian::setUpFlann()
+{
+	typedef nanoflann::KDTreeSingleIndexAdaptor
+		<nanoflann::L2_Simple_Adaptor<float, DatabaseFLANNPointcloud>, DatabaseFLANNPointcloud, 2>
+		DatabaseKDTree;
+
+	pc_database = DatabaseFLANNPointcloud(databaseNum, databasePoints);
+	KDindex = new DatabaseKDTree(2, pc_database, nanoflann::KDTreeSingleIndexAdaptorParams(5));
+	KDindex->buildIndex();
+
+	NNReady = true;
+};
+
+/**
+ * @brief Searches NN map at given point
+ * 
+ * Returns list of NN
+ * 
+ * @param u 
+ * @param v 
+ * @param arrNN 
+ */
+void FrameHessian::returnNN(float u, float v, int arrNN[10])
+{
+	if(!NNReady) return;
+
+	int ret_index[10];
+	float ret_dist[10];
+	nanoflann::KNNResultSet<float, int, int> resultSet(10);
+
+	resultSet.init(ret_index, ret_dist);
+
+	Vec2f pt = Vec2f(u,v);
+	KDindex->findNeighbors(resultSet, (float*)&pt, nanoflann::SearchParams());
+	for(int k=0;k<10;k++)
+	{
+		int NNindex = ret_index[k];
+		arrNN[k] = NNindex;
+	}
+};
+
+/**
  * @brief Set values that are commonly used in the optimization
  * 
  * Transformation matrixes, calibration matrix, and photogrammetric values
@@ -294,5 +340,6 @@ void FrameFramePrecalc::set(FrameHessian* host, FrameHessian* target, CalibHessi
 	PRE_aff_mode = AffLight::fromToVecExposure(host->ab_exposure, target->ab_exposure, host->aff_g2l(), target->aff_g2l()).cast<float>();
 	PRE_b0_mode = host->aff_g2l_0().b;
 }
+
 }
 

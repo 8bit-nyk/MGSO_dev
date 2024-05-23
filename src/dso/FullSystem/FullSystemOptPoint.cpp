@@ -190,6 +190,11 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 	p->setIdepth(currentIdepth);
 	p->setPointStatus(PointHessian::ACTIVE);
 
+	if (p->host->databaseNum>0){
+		p->host->databasePoints[p->databaseID].isGood=true;
+		p->host->databasePoints[p->databaseID].idepth=currentIdepth;
+	}
+
 	// Do all of the required optimization calculations for the new points
 	for(int i=0;i<nres;i++)
 		if(residuals[i].state_state == ResState::IN)

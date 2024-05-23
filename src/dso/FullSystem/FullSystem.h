@@ -178,6 +178,8 @@ public:
 
 	void printResult(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef);
 	void printPC(std::string file);
+	void printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef);
+	void printPCCol(std::string file);
 
 #ifdef GRAPHICAL_DEBUG
 	void debugPlot(std::string name);
@@ -304,6 +306,7 @@ private:
 	boost::mutex mapMutex;
 	std::vector<FrameShell*> allKeyFramesHistory;
 	std::unordered_map<unsigned long, PC_output> allMargPointsHistory;
+	std::vector<PC_output> allDensePointsHistory;
 
 	EnergyFunctional* ef;
 	IndexThreadReduce<Vec10> treadReduce;

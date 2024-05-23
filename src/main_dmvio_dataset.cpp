@@ -57,6 +57,8 @@
 
 #include <cxxopts.hpp>
 
+#define COLMAP
+
 
 
 std::string gtFile = "";
@@ -320,10 +322,17 @@ void run(ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
 
 
     // Output results
+#ifdef COLMAP
+    fullSystem->printResultCol(imuSettings.resultsPrefix + "imagesFull.txt", false, false, true);
+    fullSystem->printResultCol(imuSettings.resultsPrefix + "images.txt", true, false, false);
+    fullSystem->printResultCol(imuSettings.resultsPrefix + "imagesScaled.txt", false, true, true);
+    if (globalSettings.setting_outputPC) fullSystem->printPCCol(imuSettings.resultsPrefix + "points3D.txt");
+#else
     fullSystem->printResult(imuSettings.resultsPrefix + "result.txt", false, false, true);
     fullSystem->printResult(imuSettings.resultsPrefix + "resultKFs.txt", true, false, false);
     fullSystem->printResult(imuSettings.resultsPrefix + "resultScaled.txt", false, true, true);
     if (globalSettings.setting_outputPC) fullSystem->printPC(imuSettings.resultsPrefix + "PC.PCD");
+#endif
 
     dmvio::TimeMeasurement::saveResults(imuSettings.resultsPrefix + "timings.txt");
 

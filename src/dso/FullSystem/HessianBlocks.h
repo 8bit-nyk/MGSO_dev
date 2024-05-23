@@ -36,6 +36,7 @@
 #include "util/NumType.h"
 #include "FullSystem/Residuals.h"
 #include "util/ImageAndExposure.h"
+#include "util/nanoflann.h"
 
 #include <iterator>
 
@@ -107,6 +108,46 @@ struct FrameFramePrecalc
 	void set(FrameHessian* host, FrameHessian* target, CalibHessian* HCalib);
 };
 
+struct DatabasePoint
+{
+public:
+	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
+
+	float u,v;			// position
+	float idepth;		// inverse depth
+	bool isGood;
+};
+
+struct DatabaseFLANNPointcloud
+{
+    inline DatabaseFLANNPointcloud() {num=0; points=0;}
+    inline DatabaseFLANNPointcloud(int n, DatabasePoint* p) :  num(n), points(p) {}
+
+	int num;
+	DatabasePoint* points;
+
+	inline size_t kdtree_get_point_count() const { return num; }
+
+	inline float kdtree_distance(const float *p1, const size_t idx_p2, size_t /*size*/) const
+	{
+		const float d0=p1[0]-points[idx_p2].u;
+		const float d1=p1[1]-points[idx_p2].v;
+		return d0*d0+d1*d1;
+	}
+
+	inline float kdtree_get_pt(const size_t idx, int dim) const
+	{
+		if (dim==0) return points[idx].u;
+		else return points[idx].v;
+	}
+
+	template <class BBOX>
+		bool kdtree_get_bbox(BBOX& /* bb */) const { return false; }
+};
+
+typedef nanoflann::KDTreeSingleIndexAdaptor
+	<nanoflann::L2_Simple_Adaptor<float, DatabaseFLANNPointcloud>, DatabaseFLANNPointcloud, 2>
+	DatabaseKDTree;
 
 struct FrameHessian
 {
@@ -141,6 +182,12 @@ struct FrameHessian
 	float ab_exposure;
 
 	bool flaggedForMarginalization;
+
+	DatabasePoint* databasePoints;
+	unsigned int databaseNum;
+	DatabaseFLANNPointcloud pc_database;
+	DatabaseKDTree* KDindex;
+	bool NNReady;
 
 	std::vector<PointHessian*> pointHessians;					// contains all ACTIVE points.
 	std::vector<PointHessian*> pointHessiansMarginalized;		// contains all MARGINALIZED points (= fully marginalized, usually because point went OOB.)
@@ -247,6 +294,11 @@ struct FrameHessian
 		if(colourValid)
 			delete[] dI_c;
 
+		if (databasePoints)
+			delete[] databasePoints;
+
+		if (KDindex)
+			delete KDindex;
 
 		if(debugImage != 0) delete debugImage;
 	};
@@ -269,6 +321,12 @@ struct FrameHessian
 
         addCamPrior = false;
 		colourValid = false;
+
+		databasePoints = 0;
+		databaseNum = 0;
+
+		KDindex = nullptr;
+		NNReady = false;
 	};
 
 
@@ -318,6 +376,8 @@ struct FrameHessian
 		return Vec10::Zero();
 	}
 
+	void setUpFlann();
+	void returnNN(float u, float v, int arrNN[10]);
 };
 
 /**
@@ -448,6 +508,7 @@ struct PointHessian
 	static int instanceCounter;
 	static unsigned long totalInstantCounter;
 	unsigned long point_id;
+	unsigned int databaseID;
 	EFPoint* efPoint;
 
 	// static values

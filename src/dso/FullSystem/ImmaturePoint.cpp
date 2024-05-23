@@ -43,8 +43,8 @@ namespace dso
  * @param type 		Pyramid level point is detected in
  * @param HCalib 
  */
-ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
-: globalSettings(globalSettings_), u(u_), v(v_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
+ImmaturePoint::ImmaturePoint(int u_, int v_, int databaseID_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
+: globalSettings(globalSettings_), u(u_), v(v_), databaseID(databaseID_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
 {
 	wG0 = ww;
 	hG0 = hh;
@@ -87,6 +87,9 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_
 
 	idepth_GT=0;
 	quality=10000;
+
+	memset(NNIDs, -1, 10);
+	NNActive = false;
 }
 
 /**
@@ -121,8 +124,10 @@ ImmaturePoint::~ImmaturePoint()
 ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hostToFrame_KRKi, const Vec3f &hostToFrame_Kt, const Vec2f& hostToFrame_affine, CalibHessian* HCalib, bool debugPrint)
 {
 	// Do not trace immature points that are OOB
-	if(lastTraceStatus == ImmaturePointStatus::IPS_OOB ||
-		lastTraceStatus == ImmaturePointStatus::IPS_OUTLIER_OUT) return lastTraceStatus;
+	if(lastTraceStatus == ImmaturePointStatus::IPS_OOB)  return lastTraceStatus;
+	if(lastTraceStatus == ImmaturePointStatus::IPS_OUTLIER_OUT){
+		return lastTraceStatus;
+	}
 
 	float maxPixSearch = (wG0+hG0)*globalSettings.setting_maxPixSearch;
 
@@ -295,9 +300,9 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 	{
 		printf("CAUGHT INF / NAN dxdy!\n");
 
-		lastTracePixelInterval=0;
 		lastTraceUV = Vec2f(-1,-1);
-		return lastTraceStatus = ImmaturePointStatus::IPS_OOB;
+		lastTracePixelInterval=0;
+		return lastTraceStatus = ImmaturePointStatus::IPS_OUTLIER_OUT;
 	}
 
 	// Start linearly searching starting from the uMin, vMin values
@@ -349,7 +354,6 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 	}
 	float newQuality = secondBest / bestEnergy;
 	if(newQuality < quality || numSteps > 10) quality = newQuality;
-
 
 	// ============== do Gauss Newton optimization ===================
 	// Use starting point from linear search
@@ -486,6 +490,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 	}
 
 	lastTracePixelInterval=2*errorInPixel;
+
 	lastTraceUV = Vec2f(bestU, bestV);
 	return lastTraceStatus = ImmaturePointStatus::IPS_GOOD;
 }
@@ -582,6 +587,11 @@ double ImmaturePoint::linearizeResidual(
 
 	tmpRes->state_NewEnergy = energyLeft;
 	return energyLeft;
-}
+};
+
+void ImmaturePoint::calculateNN()
+{
+	host->returnNN(u, v, NNIDs);
+};
 
 }

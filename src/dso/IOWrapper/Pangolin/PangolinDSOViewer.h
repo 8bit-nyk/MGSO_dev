@@ -174,6 +174,7 @@ private:
 	bool settings_showOnlyActive;
 	float settings_minRelBS;
 	float settings_minImmatureQuality;
+	float settings_minImmatureTrace;
 	int settings_sparsity;
 
 

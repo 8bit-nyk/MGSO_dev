@@ -261,6 +261,30 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 				allMargPointsHistory[p->point_id] = tmp_point_output;
 			}
 		}
+
+		for(ImmaturePoint* im : frame->immaturePointsDense){
+			if (im->quality > 4.0 && im->lastTracePixelInterval < 8.0f && im->lastTraceStatus == IPS_OOB){
+				PC_output tmp_point_output;
+				float idepth = (im->idepth_min + im->idepth_max)/2.0f;
+				Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, idepth, fxi, fyi, cxi, cyi, firstPose.inverse() * frame->shell->camToWorld);
+
+				tmp_point_output.x = worldPoint[0];
+				tmp_point_output.y = worldPoint[1];
+				tmp_point_output.z = worldPoint[2];
+
+				if(im->colourValid){
+					tmp_point_output.r = im->colour3[0][0];
+					tmp_point_output.g = im->colour3[0][1];
+					tmp_point_output.b = im->colour3[0][2];
+				} else{
+					tmp_point_output.r = im->color[0];
+					tmp_point_output.g = im->color[0];
+					tmp_point_output.b = im->color[0];
+				}
+
+				allDensePointsHistory.push_back(tmp_point_output);
+			}
+		}
 	}
 
 

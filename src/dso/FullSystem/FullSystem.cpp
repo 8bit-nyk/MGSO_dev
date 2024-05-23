@@ -321,6 +321,62 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
 	myfile.close();
 }
 
+
+void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef)
+{
+	boost::unique_lock<boost::mutex> lock(trackMutex);
+	boost::unique_lock<boost::mutex> crlock(shellPoseMutex);
+	std::ofstream myfile;
+	myfile.open (file.c_str());
+	myfile << std::setprecision(6);
+
+	for(FrameShell* s : allFrameHistory)
+	{
+		if(!s->poseValid) continue;
+
+		if(onlyLogKFPoses && s->marginalizedAt == s->id) continue;
+
+        // firstPose is transformFirstToWorld. We actually want camToFirst here ->
+        Sophus::SE3d camToWorld = s->camToWorld;
+
+        // Use camToTrackingReference for nonKFs and the updated camToWorld for KFs.
+        if(useCamToTrackingRef && s->keyframeId == -1)
+        {
+            camToWorld = s->trackingRef->camToWorld * s->camToTrackingRef;
+        }
+        Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+
+        if(saveMetricPoses)
+        {
+            // Transform pose to IMU frame.
+            // not actually camToFirst any more...
+            camToFirst = Sophus::SE3d(imuIntegration.getTransformDSOToIMU().transformPose(camToWorld.inverse().matrix()));
+        }
+
+		// Convert from CV frame to graphics frame
+		Sophus::SO3d camToColMap = camToFirst.so3();
+		Eigen::Matrix<double, 3, 3> R_cv = camToColMap.matrix().transpose();
+		R_cv = R_cv*Eigen::DiagonalMatrix<double, 3>(1, -1, -1);
+		Eigen::Matrix<double, 3, 1> T_o(camToFirst.translation().x(), -camToFirst.translation().y(), -camToFirst.translation().z());
+
+		// T_w = -R_c^t * T_c
+		Sophus::SO3d camToColMap_final = Sophus::SO3d(R_cv);
+		Eigen::Matrix<double, 3, 1> T_c = -R_cv*T_o;
+
+		myfile << std::fixed << s->incoming_id <<
+			" " << camToColMap_final.unit_quaternion().w() <<
+			" " << camToColMap_final.unit_quaternion().x()<<
+			" " << camToColMap_final.unit_quaternion().y()<<
+			" " << camToColMap_final.unit_quaternion().z()<<
+			" " << T_c[0] <<
+            " " << T_c[1] <<
+            " " << T_c[2] << 
+			" 1 " << s->image_name << "\n";
+		myfile << "0 0 -1\n";
+	}
+	myfile.close();
+}
+
 void FullSystem::printPC(std::string file)
 {
 	boost::unique_lock<boost::mutex> lock(trackMutex);
@@ -330,8 +386,8 @@ void FullSystem::printPC(std::string file)
 	myfile.open (file.c_str());
 	myfile << std::setprecision(9);
 
-	unsigned long totalpcs = allMargPointsHistory.size();
-	//unsigned long totalpcs = allMargPointsHistory.size()+allFrameHistory.size();
+	//unsigned long totalpcs = allMargPointsHistory.size()+allDensePointsHistory.size();
+	unsigned long totalpcs = allMargPointsHistory.size()+allDensePointsHistory.size()+allFrameHistory.size();
 	
 	myfile << std::string("# .PCD v.6 - Point Cloud Data file format\n");
 	myfile << std::string("FIELDS x y z rgb\n");
@@ -355,6 +411,18 @@ void FullSystem::printPC(std::string file)
 		myfile << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
 	} 
 
+	std::vector<PC_output>::iterator itr2; 
+	for (itr2 = allDensePointsHistory.begin(); itr2 != allDensePointsHistory.end(); ++itr2)  
+	{
+		PC_output tmp_PC = *itr2;
+		float rgb;
+		unsigned char b[] = {tmp_PC.r, tmp_PC.g, tmp_PC.b, 0};
+		memcpy(&rgb, &b, sizeof(rgb));
+
+		myfile << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
+		std::cout << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
+	} 
+
 	// Show trajectory in point cloud
 	for (FrameShell* s : allFrameHistory)  
 	{
@@ -368,6 +436,54 @@ void FullSystem::printPC(std::string file)
             " " << camToFirst.translation().z() << " " << rgb << "\n";
 	} 
 
+	myfile.close();
+}
+
+
+void FullSystem::printPCCol(std::string file)
+{
+	boost::unique_lock<boost::mutex> lock(trackMutex);
+	boost::unique_lock<boost::mutex> crlock(shellPoseMutex);
+
+	std::ofstream myfile;
+	myfile.open (file.c_str());
+	myfile << std::setprecision(6);
+
+	std::unordered_map<unsigned long, PC_output>::iterator itr;
+	int itr_max = 0;
+	for (itr = allMargPointsHistory.begin(); itr != allMargPointsHistory.end(); itr++)  
+	{
+		PC_output tmp_PC = itr->second;
+
+		if(itr->first>itr_max)itr_max=itr->first;
+
+		myfile << itr->first << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
+	} 
+
+	std::vector<PC_output>::iterator itr2; 
+	for (itr2 = allDensePointsHistory.begin(); itr2 != allDensePointsHistory.end(); ++itr2)  
+	{
+		itr_max++;
+
+		PC_output tmp_PC = *itr2;
+
+		myfile << itr_max << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
+	} 
+
+	/*
+	// Show trajectory in point cloud
+	for (FrameShell* s : allFrameHistory)  
+	{
+		itr_max++;
+		Sophus::SE3d camToWorld = s->camToWorld;
+		Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+		
+		myfile << itr_max << " " << camToFirst.translation().x() << " " << -camToFirst.translation().y() << " " << -camToFirst.translation().z() << 
+		" 0 255 0 -1 0 0" << "\n";
+	}
+	*/
 	myfile.close();
 }
 
@@ -811,7 +927,7 @@ void FullSystem::activatePointsMT()
 					|| ph->lastTraceStatus == IPS_SKIPPED
 					|| ph->lastTraceStatus == IPS_BADCONDITION
 					|| ph->lastTraceStatus == IPS_OOB )
-							&& ph->lastTracePixelInterval < 8
+							&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
 							&& ph->quality > globalSettings.setting_minTraceQuality
 							&& (ph->idepth_max+ph->idepth_min) > 0;
 
@@ -861,47 +977,12 @@ void FullSystem::activatePointsMT()
 			ImmaturePoint* ph = host->immaturePointsDense[i];
 			ph->idxInImmaturePoints = i;
 
-			if(!std::isfinite(ph->idepth_max) || ph->lastTraceStatus == IPS_OUTLIER ||
+			if(!std::isfinite(ph->idepth_max) || ph->idepth_min < 0 || ph->lastTraceStatus == IPS_OUTLIER ||
 			ph->lastTraceStatus == IPS_OUTLIER_OUT)
 			{
 				delete ph;
 				host->immaturePointsDense[i]=0;
 				continue;
-			}
-
-
-			// Activate only if this is true.
-			bool canActivate = (ph->lastTraceStatus == IPS_GOOD
-					|| ph->lastTraceStatus == IPS_SKIPPED
-					|| ph->lastTraceStatus == IPS_BADCONDITION
-					|| ph->lastTraceStatus == IPS_OOB )
-							&& ph->lastTracePixelInterval < 8
-							&& ph->quality > globalSettings.setting_minTraceQuality
-							&& (ph->idepth_max+ph->idepth_min) > 0;
-
-			// if cannot activate the point, skip it. Maybe also delete it.
-			if(!canActivate)
-			{
-				// if point will be out afterwards, delete it instead.
-				if(ph->host->flaggedForMarginalization || ph->lastTraceStatus == IPS_OOB)
-				{
-					// immature_notReady_deleted++;
-					delete ph;
-					host->immaturePointsDense[i]=0;
-				}
-				// immature_notReady_skipped++;
-				continue;
-			}
-
-
-			Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*(0.5f*(ph->idepth_max+ph->idepth_min));
-			int u = ptp[0] / ptp[2] + 0.5f;
-			int v = ptp[1] / ptp[2] + 0.5f;
-
-			if((!u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
-			{
-				delete ph;
-				host->immaturePointsDense[i]=0;
 			}
 		}
 	}
@@ -1113,6 +1194,7 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
     shell->marginalizedAt = shell->id = allFrameHistory.size();
     shell->timestamp = image->timestamp;
     shell->incoming_id = id;
+	shell->image_name = image->image_name;
 	fh->shell = shell;
 	allFrameHistory.push_back(shell);
 
@@ -1886,7 +1968,7 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 		if(rand()/(float)RAND_MAX > keepPercentage) continue;
 
 		Pnt* point = coarseInitializer->points[0]+i;
-		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, wG[0], hG[0], firstFrame,point->my_type, &Hcalib, globalSettings);
+		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, 0, wG[0], hG[0], firstFrame,point->my_type, &Hcalib, globalSettings);
 
 		if(!std::isfinite(pt->energyTH)) { delete pt; continue; }
 
@@ -1951,6 +2033,8 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 	newFrame->pointHessiansMarginalized.reserve(numPointsTotal*1.2f);
 	newFrame->pointHessiansOut.reserve(numPointsTotal*1.2f);
 
+	newFrame->databasePoints = new DatabasePoint[numPointsTotal];
+
 	// Makes immature points at the selectionMap points
 	for(int y=PATTERNPADDING+1;y<hG[0]-PATTERNPADDING-2;y++)
 	for(int x=PATTERNPADDING+1;x<wG[0]-PATTERNPADDING-2;x++)
@@ -1958,15 +2042,33 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 		int i = x+y*wG[0];
 
 		if(selectionMap[i]!=0){
-			ImmaturePoint* impt = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
+			ImmaturePoint* impt = new ImmaturePoint(x, y, newFrame->databaseNum, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
 			if(!std::isfinite(impt->energyTH)) delete impt;
-			else newFrame->immaturePoints.push_back(impt);
+			else{
+				newFrame->immaturePoints.push_back(impt);
+
+				// Data to frame database
+				newFrame->databasePoints[newFrame->databaseNum].u = x;
+				newFrame->databasePoints[newFrame->databaseNum].v = y;
+				newFrame->databasePoints[newFrame->databaseNum].idepth = 0;
+				newFrame->databasePoints[newFrame->databaseNum].isGood = false;
+				newFrame->databaseNum++;
+			}
 		}
+
 		else if (selectionMapDense[i]!=0){
-			ImmaturePoint* imptd = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
+			ImmaturePoint* imptd = new ImmaturePoint(x, y, 0, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
 			if(!std::isfinite(imptd->energyTH)) delete imptd;
 			else newFrame->immaturePointsDense.push_back(imptd);
 		}
+	}
+
+	// Set up NN map
+	newFrame->setUpFlann();
+
+	for(unsigned int i=0;i<newFrame->immaturePointsDense.size();i++){
+		newFrame->immaturePointsDense[i]->NNActive=true;
+		newFrame->immaturePointsDense[i]->calculateNN();
 	}
 	//printf("MADE %d IMMATURE POINTS!\n", (int)newFrame->immaturePoints.size());
 }
