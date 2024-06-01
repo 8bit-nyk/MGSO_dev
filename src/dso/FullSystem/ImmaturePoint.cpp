@@ -241,6 +241,17 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		assert(dist>0);
 	}
 
+	// ptpMin[2] is approximately 1+t_z/d
+	// Do not accept transformations where the z change is large compared to the depth
+	if(!(idepth_min<0 || (ptpMin[2]>0.75 && ptpMin[2]<1.5))) 
+	{
+		if(debugPrint && !globalSettings.no_Immature_debugMessage)
+			printf("OOB SCALE %f %f %f!\n", uMax, vMax,  ptpMin[2]);
+		lastTraceUV = Vec2f(-1,-1);
+		lastTracePixelInterval=0;
+		return lastTraceStatus = ImmaturePointStatus::IPS_OUTLIER_OUT;
+	}
+
 	// ============== compute error-bounds on result in pixel ===================
 	float dx = globalSettings.setting_trace_stepsize*(uMax-uMin);
 	float dy = globalSettings.setting_trace_stepsize*(vMax-vMin);
