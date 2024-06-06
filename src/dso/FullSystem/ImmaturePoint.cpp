@@ -522,7 +522,7 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
  */
 double ImmaturePoint::linearizeResidual(
 		CalibHessian *  HCalib, const float outlierTHSlack,
-		ImmaturePointTemporaryResidual* tmpRes,
+		ImmaturePointResidual* tmpRes,
 		float &Hdd, float &bd,
 		float idepth)
 {

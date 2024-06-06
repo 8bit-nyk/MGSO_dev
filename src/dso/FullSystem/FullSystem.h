@@ -63,7 +63,8 @@ class CoarseTracker;
 struct FrameHessian;
 struct PointHessian;
 class CoarseInitializer;
-struct ImmaturePointTemporaryResidual;
+struct ImmaturePointResidual;
+class ImmaturePointHessian;
 class ImageAndExposure;
 class CoarseDistanceMap;
 
@@ -221,7 +222,7 @@ private:
 
     // opt single point
 	int optimizePoint(PointHessian* point, int minObs, bool flagOOB);
-	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryResidual* residuals);
+	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointHessian* imh);
 
 	double linAllPointSinle(PointHessian* point, float outlierTHSlack, bool plot);
 

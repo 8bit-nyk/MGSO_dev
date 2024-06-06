@@ -64,89 +64,90 @@ namespace dso
  */
 PointHessian* FullSystem::optimizeImmaturePoint(
 		ImmaturePoint* point, int minObs,
-		ImmaturePointTemporaryResidual* residuals)
+		ImmaturePointHessian* imh)
 {
-	int nres = 0;
+	imh->nres = 0;
 	for(FrameHessian* fh : frameHessians) // for all active frames
 	{
 		// Initialize variables for all connected frames
 		if(fh != point->host)
 		{
-			residuals[nres].state_NewEnergy = residuals[nres].state_energy = 0;
-			residuals[nres].state_NewState = ResState::OUTLIER;
-			residuals[nres].state_state = ResState::IN;
-			residuals[nres].target = fh;
-			nres++;
+			imh->residuals[imh->nres].state_NewEnergy = imh->residuals[imh->nres].state_energy = 0;
+			imh->residuals[imh->nres].state_NewState = ResState::OUTLIER;
+			imh->residuals[imh->nres].state_state = ResState::IN;
+			imh->residuals[imh->nres].target = fh;
+			imh->nres++;
 		}
 	}
-	assert(nres == ((int)frameHessians.size())-1);
+	assert(imh->nres == ((int)frameHessians.size())-1);
 
 	bool print = false;
 
-	float lastEnergy = 0;
-	float lastHdd=0;
-	float lastbd=0;
-	float currentIdepth=(point->idepth_max+point->idepth_min)*0.5f; // Initial depth from immature point
+	imh->lastEnergy = 0;
+	imh->lastHdd=0;
+	imh->lastbd=0;
+	imh->currentIdepth=(point->idepth_max+point->idepth_min)*0.5f; // Initial depth from immature point
 
 	// Initial calculations
-	for(int i=0;i<nres;i++)
+	for(int i=0;i<imh->nres;i++)
 	{
 		// Calculate residual of immature point for all connected frames
-		lastEnergy += point->linearizeResidual(&Hcalib, 1000, residuals+i, lastHdd, lastbd, currentIdepth);
-		residuals[i].state_state = residuals[i].state_NewState;
-		residuals[i].state_energy = residuals[i].state_NewEnergy;
+		imh->lastEnergy += point->linearizeResidual(&Hcalib, 1024, imh->residuals+i, imh->lastHdd, imh->lastbd, imh->currentIdepth);
+		imh->residuals[i].state_state = imh->residuals[i].state_NewState;
+		imh->residuals[i].state_energy = imh->residuals[i].state_NewEnergy;
 	}
 
-	if(!std::isfinite(lastEnergy) || lastHdd < globalSettings.setting_minIdepthH_act)
+	if(!std::isfinite(imh->lastEnergy) || imh->lastHdd < globalSettings.setting_minIdepthH_act)
 	{
 		if(print)
 			printf("OptPoint: Not well-constrained (%d res, H=%.1f). E=%f. SKIP!\n",
-				nres, lastHdd, lastEnergy);
+				imh->nres, imh->lastHdd, imh->lastEnergy);
 		return 0;
 	}
 
 	if(print) printf("Activate point. %d residuals. H=%f. Initial Energy: %f. Initial Id=%f\n" ,
-			nres, lastHdd, lastEnergy, currentIdepth);
+			imh->nres, imh->lastHdd, imh->lastEnergy, imh->currentIdepth);
 
 	// Optimize new values (depth) for activated point
 	float lambda = 0.1;
 	for(int iteration=0;iteration<globalSettings.setting_GNItsOnPointActivation;iteration++)
 	{
-		float H = lastHdd;
+		float H = imh->lastHdd;
 		H *= 1+lambda;
-		float step = (1.0/H) * lastbd;
-		float newIdepth = currentIdepth - step;
+		float step = (1.0/H) * imh->lastbd;
+		float newIdepth = imh->currentIdepth - step;
 
 		float newHdd=0; float newbd=0; float newEnergy=0;
-		for(int i=0;i<nres;i++)
-			newEnergy += point->linearizeResidual(&Hcalib, 1, residuals+i, newHdd, newbd, newIdepth);
+		for(int i=0;i<imh->nres;i++)
+			newEnergy += point->linearizeResidual(&Hcalib, 1, imh->residuals+i, newHdd, newbd, newIdepth);
 
-		if(!std::isfinite(lastEnergy) || newHdd < globalSettings.setting_minIdepthH_act)
+		if(!std::isfinite(imh->lastEnergy) || newHdd < globalSettings.setting_minIdepthH_act)
 		{
 			if(print) printf("OptPoint: Not well-constrained (%d res, H=%.1f). E=%f. SKIP!\n",
-					nres,
+					imh->nres,
 					newHdd,
-					lastEnergy);
+					imh->lastEnergy);
 			return 0;
 		}
 
 		if(print) printf("%s %d (L %.2f) %s: %f -> %f (idepth %f)!\n",
-				(true || newEnergy < lastEnergy) ? "ACCEPT" : "REJECT",
+				(true || newEnergy < imh->lastEnergy) ? "ACCEPT" : "REJECT",
 				iteration,
 				log10(lambda),
 				"",
-				lastEnergy, newEnergy, newIdepth);
+				imh->lastEnergy, newEnergy, newIdepth);
 
-		if(newEnergy < lastEnergy) // use new values and increase step
+		if(newEnergy < imh->lastEnergy) // use new values and increase step
 		{
-			currentIdepth = newIdepth;
-			lastHdd = newHdd;
-			lastbd = newbd;
-			lastEnergy = newEnergy;
-			for(int i=0;i<nres;i++)
+			imh->currentIdepth = newIdepth;
+			imh->lastHdd = newHdd;
+			imh->lastbd = newbd;
+			imh->lastEnergy = newEnergy;
+
+			for(int i=0;i<imh->nres;i++)
 			{
-				residuals[i].state_state = residuals[i].state_NewState;
-				residuals[i].state_energy = residuals[i].state_NewEnergy;
+				imh->residuals[i].state_state = imh->residuals[i].state_NewState;
+				imh->residuals[i].state_energy = imh->residuals[i].state_NewEnergy;
 			}
 
 			lambda *= 0.5;
@@ -156,22 +157,22 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 			lambda *= 5;
 		}
 
-		if(fabsf(step) < 0.0001*currentIdepth)
+		if(fabsf(step) < 0.0001*imh->currentIdepth)
 			break;
 	}
 
-	if(!std::isfinite(currentIdepth))
+	if(!std::isfinite(imh->currentIdepth))
 	{
-		printf("MAJOR ERROR! point idepth is nan after initialization (%f).\n", currentIdepth);
+		printf("MAJOR ERROR! point idepth is nan after initialization (%f).\n", imh->currentIdepth);
 		return (PointHessian*)((long)(-1));		// yeah I'm like 99% sure this is OK on 32bit systems.
 	}
 
 
-	int numGoodRes=0;
-	for(int i=0;i<nres;i++)
-		if(residuals[i].state_state == ResState::IN) numGoodRes++;
+	imh->numGoodRes=0;
+	for(int i=0;i<imh->nres;i++)
+		if(imh->residuals[i].state_state == ResState::IN) imh->numGoodRes++;
 
-	if(numGoodRes < minObs)
+	if(imh->numGoodRes < minObs)
 	{
 		if(print) printf("OptPoint: OUTLIER!\n");
 		return (PointHessian*)((long)(-1));		// 99% sure this is OK on 32bit systems.
@@ -186,20 +187,21 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 	p->lastResiduals[0].second = ResState::OOB;
 	p->lastResiduals[1].first = 0;
 	p->lastResiduals[1].second = ResState::OOB;
-	p->setIdepthZero(currentIdepth);
-	p->setIdepth(currentIdepth);
+	p->setIdepthZero(imh->currentIdepth);
+	p->setIdepth(imh->currentIdepth);
 	p->setPointStatus(PointHessian::ACTIVE);
 
-	if (p->host->databaseNum>0){
-		p->host->databasePoints[p->databaseID].isGood=true;
-		p->host->databasePoints[p->databaseID].idepth=currentIdepth;
-	}
+// TODO
+	//if (p->host->databaseNum>0){
+	//	p->host->databasePoints[p->databaseID].isGood=true;
+	//	p->host->databasePoints[p->databaseID].idepth=currentIdepth;
+	//}
 
 	// Do all of the required optimization calculations for the new points
-	for(int i=0;i<nres;i++)
-		if(residuals[i].state_state == ResState::IN)
+	for(int i=0;i<imh->nres;i++)
+		if(imh->residuals[i].state_state == ResState::IN)
 		{
-			PointFrameResidual* r = new PointFrameResidual(wG[0], hG[0], p, p->host, residuals[i].target, std::addressof(globalSettings));
+			PointFrameResidual* r = new PointFrameResidual(wG[0], hG[0], p, p->host, imh->residuals[i].target, std::addressof(globalSettings));
 			r->state_NewEnergy = r->state_energy = 0;
 			r->state_NewState = ResState::OUTLIER;
 			r->setState(ResState::IN);

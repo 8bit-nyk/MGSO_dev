@@ -841,12 +841,13 @@ void FullSystem::activatePointsMT_Reductor(
 		std::vector<ImmaturePoint*>* toOptimize,
 		int min, int max, Vec10* stats, int tid)
 {
-	ImmaturePointTemporaryResidual* tr = new ImmaturePointTemporaryResidual[frameHessians.size()];
+	ImmaturePointHessian* tr = new ImmaturePointHessian(frameHessians.size());
+	
 	for(int k=min;k<max;k++)
 	{
 		(*optimized)[k] = optimizeImmaturePoint((*toOptimize)[k],1,tr);
 	}
-	delete[] tr;
+	delete tr;
 }
 
 /**
@@ -2057,7 +2058,7 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 	newFrame->pointHessiansMarginalized.reserve(numPointsTotal*1.2f);
 	newFrame->pointHessiansOut.reserve(numPointsTotal*1.2f);
 
-	newFrame->databasePoints = new DatabasePoint[numPointsTotal];
+	//newFrame->databasePoints = new DatabasePoint[numPointsTotal];
 
 	// Makes immature points at the selectionMap points
 	for(int y=PATTERNPADDING+1;y<hG[0]-PATTERNPADDING-2;y++)
@@ -2071,12 +2072,13 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 			else{
 				newFrame->immaturePoints.push_back(impt);
 
+// TODO
 				// Data to frame database
-				newFrame->databasePoints[newFrame->databaseNum].u = x;
-				newFrame->databasePoints[newFrame->databaseNum].v = y;
-				newFrame->databasePoints[newFrame->databaseNum].idepth = 0;
-				newFrame->databasePoints[newFrame->databaseNum].isGood = false;
-				newFrame->databaseNum++;
+				//newFrame->databasePoints[newFrame->databaseNum].u = x;
+				//newFrame->databasePoints[newFrame->databaseNum].v = y;
+				//newFrame->databasePoints[newFrame->databaseNum].idepth = 0;
+				//newFrame->databasePoints[newFrame->databaseNum].isGood = false;
+				//newFrame->databaseNum++;
 			}
 		}
 
@@ -2087,13 +2089,14 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 		}
 	}
 
+// TODO
 	// Set up NN map
-	newFrame->setUpFlann();
+	//newFrame->setUpFlann();
 
-	for(unsigned int i=0;i<newFrame->immaturePointsDense.size();i++){
-		newFrame->immaturePointsDense[i]->NNActive=true;
-		newFrame->immaturePointsDense[i]->calculateNN();
-	}
+	//for(unsigned int i=0;i<newFrame->immaturePointsDense.size();i++){
+	//	newFrame->immaturePointsDense[i]->NNActive=true;
+	//	newFrame->immaturePointsDense[i]->calculateNN();
+	//}
 	//printf("MADE %d IMMATURE POINTS!\n", (int)newFrame->immaturePoints.size());
 }
 

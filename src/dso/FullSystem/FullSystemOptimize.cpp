@@ -751,10 +751,11 @@ void FullSystem::removeOutliers()
 				fh->pointHessians.pop_back();
 				i--;
 				numPointsDropped++;
-
-				if (ph->host->databaseNum>0){
-					ph->host->databasePoints[ph->databaseID].isGood=false;
-				}
+				
+// TODO
+				//if (ph->host->databaseNum>0){
+				//	ph->host->databasePoints[ph->databaseID].isGood=false;
+				//}
 			}
 		}
 	}

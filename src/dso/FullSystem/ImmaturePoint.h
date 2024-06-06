@@ -33,14 +33,47 @@
 namespace dso
 {
 
-struct ImmaturePointTemporaryResidual
+struct ImmaturePointResidual
 {
-public:
 	ResState state_state;
 	double state_energy;
 	ResState state_NewState;
 	double state_NewEnergy;
 	FrameHessian* target;
+};
+
+class ImmaturePointHessian
+{
+public:
+	ImmaturePointResidual* residuals;
+
+	float lastEnergy;
+	float lastHdd;
+	float lastbd;
+	float currentIdepth;
+
+	int nres;
+	int numGoodRes;
+
+	explicit ImmaturePointHessian(int num_res){
+		lastEnergy = 0;
+		lastHdd = 0;
+		lastbd = 0;
+		currentIdepth = 0;
+
+		nres = 0;
+		numGoodRes = 0;
+
+		residuals = new ImmaturePointResidual[num_res];
+	}
+
+	ImmaturePointHessian(const ImmaturePointHessian& t) = delete;
+
+	ImmaturePointHessian& operator=(const ImmaturePointHessian& t) = delete;
+
+	~ImmaturePointHessian(){
+		delete []residuals;
+	}
 };
 
 
@@ -100,7 +133,7 @@ public:
 
 	double linearizeResidual(
 			CalibHessian *  HCalib, const float outlierTHSlack,
-			ImmaturePointTemporaryResidual* tmpRes,
+			ImmaturePointResidual* tmpRes,
 			float &Hdd, float &bd,
 			float idepth);
 
