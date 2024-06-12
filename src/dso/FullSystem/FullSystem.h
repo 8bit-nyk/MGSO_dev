@@ -64,7 +64,7 @@ struct FrameHessian;
 struct PointHessian;
 class CoarseInitializer;
 struct ImmaturePointResidual;
-class ImmaturePointHessian;
+class ImmaturePointTemporaryHessian;
 class ImageAndExposure;
 class CoarseDistanceMap;
 
@@ -222,7 +222,15 @@ private:
 
     // opt single point
 	int optimizePoint(PointHessian* point, int minObs, bool flagOOB);
-	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointHessian* imh);
+	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
+	bool optimizePointHandler(ImmaturePointTemporaryHessian* imh, const FRAMEPRECALCLIST precalcList, 
+		const float u_, const float v_, const float depth_, const float* colour_, const float* weights_);
+	double linearizeIMResidual(
+		CalibHessian *  HCalib, const float outlierTHSlack,
+		ImmaturePointResidual& tmpRes, const FrameFramePrecalc* precalc,
+		const float u_, const float v_,const float* colour_, const float* weights_,
+		float &Hdd, float &bd,
+		float idepth);
 
 	double linAllPointSinle(PointHessian* point, float outlierTHSlack, bool plot);
 
@@ -321,6 +329,7 @@ private:
 	std::vector<FrameHessian*> frameHessians;			// ONLY changed in marginalizeFrame and addFrame.
 	std::vector<PointFrameResidual*> activeResiduals;
 	float currentMinActDist;
+	float IMenergyTH;
 
 	std::vector<float> allResVec;
 

@@ -182,11 +182,14 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	lastCoarseRMSE.setConstant(100);
 
 	currentMinActDist=2;
+	IMenergyTH = PATTERNNUM*globalSettings.setting_outlierTH;
+	IMenergyTH *= globalSettings.setting_overallEnergyTHWeight*globalSettings.setting_overallEnergyTHWeight;
 	initialized=false;
 
 
 	ef = new EnergyFunctional(*baIntegration, globalSettings);
 	ef->red = &this->treadReduce;
+
 
 	isLost=false;
 	initFailed=false;
@@ -841,8 +844,7 @@ void FullSystem::activatePointsMT_Reductor(
 		std::vector<ImmaturePoint*>* toOptimize,
 		int min, int max, Vec10* stats, int tid)
 {
-	ImmaturePointHessian* tr = new ImmaturePointHessian(frameHessians.size());
-	
+	ImmaturePointTemporaryHessian* tr = new ImmaturePointTemporaryHessian(frameHessians.size());
 	for(int k=min;k<max;k++)
 	{
 		(*optimized)[k] = optimizeImmaturePoint((*toOptimize)[k],1,tr);

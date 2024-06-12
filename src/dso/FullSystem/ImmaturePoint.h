@@ -42,41 +42,6 @@ struct ImmaturePointResidual
 	FrameHessian* target;
 };
 
-class ImmaturePointHessian
-{
-public:
-	ImmaturePointResidual* residuals;
-
-	float lastEnergy;
-	float lastHdd;
-	float lastbd;
-	float currentIdepth;
-
-	int nres;
-	int numGoodRes;
-
-	explicit ImmaturePointHessian(int num_res){
-		lastEnergy = 0;
-		lastHdd = 0;
-		lastbd = 0;
-		currentIdepth = 0;
-
-		nres = 0;
-		numGoodRes = 0;
-
-		residuals = new ImmaturePointResidual[num_res];
-	}
-
-	ImmaturePointHessian(const ImmaturePointHessian& t) = delete;
-
-	ImmaturePointHessian& operator=(const ImmaturePointHessian& t) = delete;
-
-	~ImmaturePointHessian(){
-		delete []residuals;
-	}
-};
-
-
 enum ImmaturePointStatus {
 	IPS_GOOD=0,					// Traced is good
 	IPS_SKIPPED=1,				// Good enough to not need tracing, use current values
@@ -131,18 +96,94 @@ public:
 
 	float idepth_GT;
 
-	double linearizeResidual(
-			CalibHessian *  HCalib, const float outlierTHSlack,
-			ImmaturePointResidual* tmpRes,
-			float &Hdd, float &bd,
-			float idepth);
-
 	void calculateNN();
 
 private:
 	GlobalSettings& globalSettings;
 
 };
+
+
+class ImmaturePointTemporaryHessian
+{
+public:
+	std::vector<ImmaturePointResidual> residuals;
+
+	float lastEnergy;
+	float lastHdd;
+	float lastbd;
+	float currentIdepth;
+
+	int nres;
+	int numGoodRes;
+
+	explicit ImmaturePointTemporaryHessian(int num_res){
+		lastEnergy = 0;
+		lastHdd = 0;
+		lastbd = 0;
+		currentIdepth = 0;
+
+		nres = 0;
+		numGoodRes = 0;
+
+		residuals.reserve(num_res);
+	}
+
+	ImmaturePointTemporaryHessian(const ImmaturePointTemporaryHessian& t) = delete;
+
+	ImmaturePointTemporaryHessian& operator=(const ImmaturePointTemporaryHessian& t) = delete;
+
+	~ImmaturePointTemporaryHessian(){}
+};
+
+class ImmaturePointHessian: public ImmaturePointTemporaryHessian {
+	public:
+		enum imPtStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
+		imPtStatus status;
+
+		int wG0;
+		int hG0;
+
+		float huberThreshold;
+
+		float color[MAX_RES_PER_POINT];
+		float weights[MAX_RES_PER_POINT];
+
+		int u;
+		int v;
+
+		FrameHessian* host;
+	
+	explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr,
+	float huberThreshold_, int num_res): ImmaturePointTemporaryHessian{num_res},
+		huberThreshold{huberThreshold_},status{imPtStatus::INACTIVE}
+		{
+		lastEnergy = tr->lastEnergy;
+		lastHdd = tr->lastHdd;
+		lastbd = tr->lastbd;
+		currentIdepth = tr->currentIdepth;
+
+		nres = num_res;
+		numGoodRes = tr->numGoodRes;
+		
+		residuals.reserve(tr->residuals.size());
+		for(unsigned int i = 0; i < num_res; i++){
+			residuals[i] = tr->residuals[i];
+		}
+		
+		wG0 = rawpoint->wG0;
+		hG0 = rawpoint->hG0;
+
+		u = rawpoint->u;
+		v = rawpoint->v;
+
+		host = rawpoint->host;
+
+		std::copy(std::begin(rawpoint->color), std::end(rawpoint->color), std::begin(color));
+		std::copy(std::begin(rawpoint->weights), std::end(rawpoint->weights), std::begin(weights));
+	}
+};
+
 
 }
 

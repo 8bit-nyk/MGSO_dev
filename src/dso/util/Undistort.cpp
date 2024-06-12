@@ -557,7 +557,7 @@ void Undistort::undistort_colour(MinimalImage<T>* r_image, MinimalImage<T>* g_im
 	for (unsigned short i = 0; i<3; i++){
 		if(channels[i]->w != wOrg || channels[i]->h != hOrg)
 		{
-			printf("Undistort::undistort: wrong colour image size (%d %d instead of %d %d) \n", channels[i]->w, channels[i]->h, w, h);
+			printf("Undistort::undistort: wrong color image size (%d %d instead of %d %d) \n", channels[i]->w, channels[i]->h, w, h);
 			exit(1);
 		}
 	}
