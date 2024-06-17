@@ -131,7 +131,7 @@ void PangolinDSOViewer::run()
 	// parameter reconfigure gui
 	pangolin::CreatePanel("ui").SetBounds(0.0, 1.0, 0.0, pangolin::Attach::Pix(UI_WIDTH));
 
-	pangolin::Var<int> settings_pointCloudMode("ui.PC_mode",1,0,3,false);
+	pangolin::Var<int> settings_pointCloudMode("ui.PC_mode",3,0,4,false);
 	pangolin::Var<bool> settings_showDrawPC("ui.PC_OnOff",true,true);
 	pangolin::Var<bool> settings_showOnlyActive("ui.PC_OnlyActive",true,true);
 
@@ -669,13 +669,23 @@ void PangolinDSOViewer::pushLiveFrame(FrameHessian* image)
 	internalVideoImg->HaveNewImage = true;
 }
 
+void PangolinDSOViewer::pushPseudoDepth(MinimalImageB3* image)
+{
+	if(!setting_render_displayResidual) return;
+    if(globalSettings.setting_disableAllDisplay) return;
+
+	boost::unique_lock<boost::mutex> lk(openImagesMutex);
+
+	memcpy(internalResImg->data, image->data, w*h*3);
+	internalResImg->HaveNewImage = true;
+}
+
 bool PangolinDSOViewer::needPushDepthImage()
 {
     return setting_render_displayDepth;
 }
 void PangolinDSOViewer::pushDepthImage(MinimalImageB3* image)
 {
-
     if(!setting_render_displayDepth) return;
     if(globalSettings.setting_disableAllDisplay) return;
 

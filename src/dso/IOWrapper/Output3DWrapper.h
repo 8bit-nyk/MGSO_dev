@@ -223,6 +223,12 @@ public:
         virtual void pushLiveFrame(FrameHessian* image) {}
 
 
+         /* Usage:
+         * Called once for each keyframe
+         *
+         */
+        virtual void pushPseudoDepth(MinimalImageB3* image) {}
+
 
 
         /* called once after a new keyframe is created, with the color-coded, forward-warped inverse depthmap for that keyframe,

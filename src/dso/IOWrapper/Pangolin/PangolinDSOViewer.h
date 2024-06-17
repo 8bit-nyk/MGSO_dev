@@ -110,6 +110,7 @@ public:
     void addGTCamPose(const Sophus::SE3d& gtPose);
 
     virtual void pushLiveFrame(FrameHessian* image) override;
+	virtual void pushPseudoDepth(MinimalImageB3* image) override;
     virtual void pushDepthImage(MinimalImageB3* image) override;
     virtual bool needPushDepthImage() override;
 

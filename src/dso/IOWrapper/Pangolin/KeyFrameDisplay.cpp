@@ -110,7 +110,10 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 					fh->immaturePointsDense.size() +
 					fh->pointHessians.size() +
 					fh->pointHessiansMarginalized.size() +
-					fh->pointHessiansOut.size();
+					fh->pointHessiansOut.size() + 
+					fh->immatureHessians.size() +
+					fh->immatureHessiansMarginalized.size() + 
+					fh->immatureHessiansOut.size();
 
 	if(numSparseBufferSize < npoints)
 	{
@@ -262,6 +265,90 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		numSparsePoints++;
 	}
 
+	for(ImmaturePointHessian* p : fh->immatureHessians)
+	{
+		for(int i=0;i<PATTERNNUM;i++){
+			pc[numSparsePoints].color[i] = p->color[i];
+			if(p->colourValid){
+				pc[numSparsePoints].colourValid = true;
+				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+			} else {
+				pc[numSparsePoints].colourValid = false;
+			}
+		}
+
+		pc[numSparsePoints].u = p->u;
+		pc[numSparsePoints].v = p->v;
+		pc[numSparsePoints].idepth = p->currentIdepth;
+		pc[numSparsePoints].idepth_hessian = p->lastHdd;
+		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
+		pc[numSparsePoints].immature_quality = 1024;
+		pc[numSparsePoints].immature_trace = 0;
+		pc[numSparsePoints].numGoodRes =  0;
+		pc[numSparsePoints].status=5;
+		pc[numSparsePoints].secondaryStatus = 0;
+
+		numSparsePoints++;
+	}
+
+	for(ImmaturePointHessian* p : fh->immatureHessiansMarginalized)
+	{
+		for(int i=0;i<PATTERNNUM;i++){
+			pc[numSparsePoints].color[i] = p->color[i];
+			if(p->colourValid){
+				pc[numSparsePoints].colourValid = true;
+				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+			} else {
+				pc[numSparsePoints].colourValid = false;
+			}
+		}
+
+		pc[numSparsePoints].u = p->u;
+		pc[numSparsePoints].v = p->v;
+		pc[numSparsePoints].idepth = p->currentIdepth;
+		pc[numSparsePoints].idepth_hessian = p->lastHdd;
+		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
+		pc[numSparsePoints].immature_quality = 1024;
+		pc[numSparsePoints].immature_trace = 0;
+		pc[numSparsePoints].numGoodRes =  0;
+		pc[numSparsePoints].status=6;
+		pc[numSparsePoints].secondaryStatus = 0;
+
+		numSparsePoints++;
+	}
+
+	for(ImmaturePointHessian* p : fh->immatureHessiansOut)
+	{
+		for(int i=0;i<PATTERNNUM;i++){
+			pc[numSparsePoints].color[i] = p->color[i];
+			if(p->colourValid){
+				pc[numSparsePoints].colourValid = true;
+				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+			} else {
+				pc[numSparsePoints].colourValid = false;
+			}
+		}
+
+		pc[numSparsePoints].u = p->u;
+		pc[numSparsePoints].v = p->v;
+		pc[numSparsePoints].idepth = p->currentIdepth;
+		pc[numSparsePoints].idepth_hessian = p->lastHdd;
+		pc[numSparsePoints].relObsBaseline = p->maxRelBaseline;
+		pc[numSparsePoints].immature_quality = 1024;
+		pc[numSparsePoints].immature_trace = 0;
+		pc[numSparsePoints].numGoodRes =  0;
+		pc[numSparsePoints].status=7;
+		pc[numSparsePoints].secondaryStatus = 0;
+
+		numSparsePoints++;
+	}
+
 	assert(numSparsePoints <= npoints);
 
 	camToWorld = fh->PRE_camToWorld;
@@ -314,14 +401,18 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 	{
 		/* display modes:
 		 * my_displayMode==0 - all pts, color-coded
-		 * my_displayMode==1 - normal points
-		 * my_displayMode==2 - active only
+		 * my_displayMode==1 - all hessian points, color-coded
+		 * my_displayMode==2 - all immature points, color-coded
+		 * my_displayMode==3 - Coloured point cloud
+		 * my_displayMode==4 - Dense Coloured point cloud
 		 */
 
-		if(my_displayMode==1 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2) continue;
-		if(my_displayMode==2 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2) continue;
-		if(my_displayMode==3 && originalInputSparse[i].status!= 4) continue;
-		if(my_displayMode>3) continue;
+		if(my_displayMode==1 && (originalInputSparse[i].status == 0 || originalInputSparse[i].status== 4)) continue;
+		if(my_displayMode==2 && originalInputSparse[i].status != 0 && originalInputSparse[i].status!= 4) continue;
+		if(my_displayMode==3 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2) continue;
+		if(my_displayMode==4 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2 
+			&& originalInputSparse[i].status!= 5 && originalInputSparse[i].status!= 6) continue;
+		if(my_displayMode>4) continue;
 
 		if(originalInputSparse[i].idepth < 0) continue;
 
@@ -356,65 +447,73 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 			tmpVertexBuffer[vertexBufferNumPoints][2] = depth*(1 + 2*fxi * (rand()/(float)RAND_MAX-0.5f));
 
 			unsigned char color_intensity = originalInputSparse[i].color[pnt];
-			unsigned char scaled_color_intensity = 51 + (color_intensity/5)*4;
 
-			if(my_displayMode==0)
+			if(my_displayMode==0 || my_displayMode==1 || my_displayMode==2)
 			{
 				if(originalInputSparse[i].status==0) // immature
 				{
-					// cyan
-					tmpColorBuffer[vertexBufferNumPoints][0] = (81 + (color_intensity/4)*2)/2;
-					tmpColorBuffer[vertexBufferNumPoints][1] = 81 + (color_intensity/4)*2;
-					tmpColorBuffer[vertexBufferNumPoints][2] = 81 + (color_intensity/4)*2;
+					// green
+					tmpColorBuffer[vertexBufferNumPoints][0] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 0;
 				}
 				else if(originalInputSparse[i].status==1) // active
 				{
 					// red
-					tmpColorBuffer[vertexBufferNumPoints][0] = 255;
+					tmpColorBuffer[vertexBufferNumPoints][0] = 51*3 + (color_intensity/5)*2;
 					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
 					tmpColorBuffer[vertexBufferNumPoints][2] = 0;
 				}
 				else if(originalInputSparse[i].status==2) // marginalized 
 				{
-					// yellow
-					tmpColorBuffer[vertexBufferNumPoints][0] = 51 + (color_intensity/6)*4;
-					tmpColorBuffer[vertexBufferNumPoints][1] = 51 + (color_intensity/6)*4;
-					tmpColorBuffer[vertexBufferNumPoints][2] = (51 + (color_intensity/6)*4)/4;
+					// blue
+					tmpColorBuffer[vertexBufferNumPoints][0] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
 				}
 				else if(originalInputSparse[i].status==3) // outlier
 				{
-					// blue
-					tmpColorBuffer[vertexBufferNumPoints][0] = (51 + (color_intensity/6)*4)/4;
-					tmpColorBuffer[vertexBufferNumPoints][1] = (51 + (color_intensity/6)*4)/4;
-					tmpColorBuffer[vertexBufferNumPoints][2] = 51 + (color_intensity/6)*4;
+					// magenta
+					tmpColorBuffer[vertexBufferNumPoints][0] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
 				}
 				else if(originalInputSparse[i].status==4) // Untracked Immature Point
 				{
-					// magenta
-					tmpColorBuffer[vertexBufferNumPoints][0] = 81 + (color_intensity/4)*2;
-					tmpColorBuffer[vertexBufferNumPoints][1] = (81 + (color_intensity/4)*2)/2;
-					tmpColorBuffer[vertexBufferNumPoints][2] = 81 + (color_intensity/4)*2;
+					// cyan
+					tmpColorBuffer[vertexBufferNumPoints][0] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
+				}
+				else if(originalInputSparse[i].status==5) // Untracked Immature Hessian
+				{
+					// orange
+					tmpColorBuffer[vertexBufferNumPoints][0] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][1] = (51*3 + (color_intensity/5)*2)/2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 0;
+				}
+				else if(originalInputSparse[i].status==6) // Untracked Immature Hessian Marginalized
+				{
+					// purple
+					tmpColorBuffer[vertexBufferNumPoints][0] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 0;
+				}
+				else if(originalInputSparse[i].status==7) // Untracked Immature Hessian Outlier
+				{
+					// purple
+					tmpColorBuffer[vertexBufferNumPoints][0] = (51*3 + (color_intensity/5)*2)/2;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
 				}
 				else
 				{
-					tmpColorBuffer[vertexBufferNumPoints][0] = 51 + (color_intensity/6)*4;
-					tmpColorBuffer[vertexBufferNumPoints][1] = 51 + (color_intensity/6)*4;
-					tmpColorBuffer[vertexBufferNumPoints][2] = 51 + (color_intensity/6)*4;
-				}
-			} else if(my_displayMode==2)
-			{
-				if(originalInputSparse[i].status==1)
-				{
-					tmpColorBuffer[vertexBufferNumPoints][0] = 255;
+					tmpColorBuffer[vertexBufferNumPoints][0] = 0;
 					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
 					tmpColorBuffer[vertexBufferNumPoints][2] = 0;
-				} else {
-					tmpColorBuffer[vertexBufferNumPoints][0] = color_intensity;
-					tmpColorBuffer[vertexBufferNumPoints][1] = color_intensity;
-					tmpColorBuffer[vertexBufferNumPoints][2] = color_intensity;
 				}
-			}
-			else if(my_displayMode==1)
+			} 
+			else
 			{
 				if(useColour){
 					tmpColorBuffer[vertexBufferNumPoints][0] = originalInputSparse[i].color_b[pnt];
@@ -425,13 +524,6 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 					tmpColorBuffer[vertexBufferNumPoints][1] = color_intensity;
 					tmpColorBuffer[vertexBufferNumPoints][2] = color_intensity;
 				}
-			}
-			else if(my_displayMode==3)
-			{
-				// blue
-				tmpColorBuffer[vertexBufferNumPoints][0] = (81 + (color_intensity/6)*4)/4;
-				tmpColorBuffer[vertexBufferNumPoints][1] = (81 + (color_intensity/6)*4)/4;
-				tmpColorBuffer[vertexBufferNumPoints][2] = 81 + (color_intensity/6)*4;
 			}
 			vertexBufferNumPoints++;
 

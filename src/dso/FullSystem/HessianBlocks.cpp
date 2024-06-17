@@ -57,7 +57,6 @@ globalSettings(globalSettings_)
 	// Set static values & initialization.
 	u = rawPoint->u;
 	v = rawPoint->v;
-	databaseID = rawPoint->databaseID;
 	assert(std::isfinite(rawPoint->idepth_max));
 	// idepth_init = rawPoint->idepth_GT;
 
@@ -143,12 +142,18 @@ void FrameHessian::release()
 	for(unsigned int i=0;i<pointHessiansOut.size();i++) delete pointHessiansOut[i];
 	for(unsigned int i=0;i<immaturePoints.size();i++) delete immaturePoints[i];
 	for(unsigned int i=0;i<immaturePointsDense.size();i++) delete immaturePointsDense[i];
+	for(unsigned int i=0;i<immatureHessians.size();i++) delete immatureHessians[i];
+	for(unsigned int i=0;i<immatureHessiansMarginalized.size();i++) delete immatureHessiansMarginalized[i];
+	for(unsigned int i=0;i<immatureHessiansOut.size();i++) delete immatureHessiansOut[i];
 
 	pointHessians.clear();
 	pointHessiansMarginalized.clear();
 	pointHessiansOut.clear();
 	immaturePoints.clear();
 	immaturePointsDense.clear();
+	immatureHessians.clear();
+	immatureHessiansMarginalized.clear();
+	immatureHessiansOut.clear();
 }
 
 
@@ -251,51 +256,6 @@ void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 		dI_c[i][2] = b[i];
 	}
 }
-
-/**
- * @brief Sets up NN map
- * 
- */
-void FrameHessian::setUpFlann()
-{
-	typedef nanoflann::KDTreeSingleIndexAdaptor
-		<nanoflann::L2_Simple_Adaptor<float, DatabaseFLANNPointcloud>, DatabaseFLANNPointcloud, 2>
-		DatabaseKDTree;
-
-	pc_database = DatabaseFLANNPointcloud(databaseNum, databasePoints);
-	KDindex = new DatabaseKDTree(2, pc_database, nanoflann::KDTreeSingleIndexAdaptorParams(5));
-	KDindex->buildIndex();
-
-	NNReady = true;
-};
-
-/**
- * @brief Searches NN map at given point
- * 
- * Returns list of NN
- * 
- * @param u 
- * @param v 
- * @param arrNN 
- */
-void FrameHessian::returnNN(float u, float v, int arrNN[10])
-{
-	if(!NNReady) return;
-
-	int ret_index[10];
-	float ret_dist[10];
-	nanoflann::KNNResultSet<float, int, int> resultSet(10);
-
-	resultSet.init(ret_index, ret_dist);
-
-	Vec2f pt = Vec2f(u,v);
-	KDindex->findNeighbors(resultSet, (float*)&pt, nanoflann::SearchParams());
-	for(int k=0;k<10;k++)
-	{
-		int NNindex = ret_index[k];
-		arrNN[k] = NNindex;
-	}
-};
 
 /**
  * @brief Set values that are commonly used in the optimization

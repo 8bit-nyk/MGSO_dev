@@ -750,15 +750,27 @@ void FullSystem::removeOutliers()
 				fh->pointHessians[i] = fh->pointHessians.back();
 				fh->pointHessians.pop_back();
 				i--;
-				numPointsDropped++;
-				
-// TODO
-				//if (ph->host->databaseNum>0){
-				//	ph->host->databasePoints[ph->databaseID].isGood=false;
-				//}
+				numPointsDropped++;				
+			}
+		}
+
+		for(unsigned int i=0;i<fh->immatureHessians.size();i++)
+		{
+			ImmaturePointHessian* imph = fh->immatureHessians[i];
+			if(imph==0) continue;
+
+			// Remove point
+			if((imph->residuals.size() == 0) || (imph->status == ImmaturePointHessian::OUTLIER) ||
+			(imph->numGoodRes == 0))
+			{
+				fh->immatureHessiansOut.push_back(imph);
+				fh->immatureHessians[i] = fh->immatureHessians.back();
+				fh->immatureHessians.pop_back();
+				i--;
 			}
 		}
 	}
+
 	ef->dropPointsF();
 }
 

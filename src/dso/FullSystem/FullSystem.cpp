@@ -162,6 +162,7 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	selectionMapDense = new float[wG[0]*hG[0]];
 
 	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (wG[0], hG[0], globalSettings_.pyrLevelsUsed);
+	coarseDistanceMapDense = std::make_unique<CoarseDistanceMap> (wG[0], hG[0], globalSettings_.pyrLevelsUsed);
 	coarseTracker = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
 	coarseTracker_forNewKF = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
 	coarseInitializer = std::make_unique<CoarseInitializer> (wG[0], hG[0], globalSettings_);
@@ -173,6 +174,7 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	statistics_lastNumOptIts=0;
 	statistics_numDroppedPoints=0;
 	statistics_numActivatedPoints=0;
+	statistics_numActivatedUnTrackedPoints=0;
 	statistics_numCreatedPoints=0;
 	statistics_numForceDroppedResBwd = 0;
 	statistics_numForceDroppedResFwd = 0;
@@ -240,6 +242,7 @@ FullSystem::~FullSystem()
 		delete fh;
 
 	coarseDistanceMap.reset();
+	coarseDistanceMapDense.reset();
 	delete coarseTracker;
 	delete coarseTracker_forNewKF;
 	coarseInitializer.reset();
@@ -423,7 +426,6 @@ void FullSystem::printPC(std::string file)
 		memcpy(&rgb, &b, sizeof(rgb));
 
 		myfile << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
-		std::cout << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
 	} 
 
 	// Show trajectory in point cloud
@@ -848,8 +850,33 @@ void FullSystem::activatePointsMT_Reductor(
 	for(int k=min;k<max;k++)
 	{
 		(*optimized)[k] = optimizeImmaturePoint((*toOptimize)[k],1,tr);
+		tr->release();
 	}
 	delete tr;
+}
+
+void FullSystem::activatePointsMT_ReductorDense(
+		std::vector<ImmaturePointHessian*>* optimized,
+		std::vector<ImmaturePoint*>* toOptimize,
+		int min, int max, Vec10* stats, int tid)
+{
+	ImmaturePointTemporaryHessian* tr = new ImmaturePointTemporaryHessian(frameHessians.size());
+	for(int k=min;k<max;k++)
+	{
+		(*optimized)[k] = convertImmaturePoint((*toOptimize)[k],1,tr);
+		tr->release();
+	}
+	delete tr;
+}
+
+void FullSystem::optimizeDensePointsMT_Reductor(
+		std::vector<ImmaturePointHessian*>* toOptimize,
+		int min, int max, Vec10* stats, int tid)
+{
+	for(int k=min;k<max;k++)
+	{
+		optimizeUntracked((*toOptimize)[k]);
+	}
 }
 
 /**
@@ -893,9 +920,12 @@ void FullSystem::activatePointsMT()
 
 	// Make dist map.
 	coarseDistanceMap->makeK(&Hcalib);
-	coarseDistanceMap->makeDistanceMap(frameHessians, newestHs);
+	coarseDistanceMap->makeDistanceMap(frameHessians, newestHs, false);
+	coarseDistanceMapDense->makeK(&Hcalib);
+	coarseDistanceMapDense->makeDistanceMap(frameHessians, newestHs, true);
 	//coarseTracker->debugPlotDistMap("distMap");
 	std::vector<ImmaturePoint*> toOptimize; toOptimize.reserve(20000);
+	std::vector<ImmaturePoint*> toOptimizeDense; toOptimizeDense.reserve(20000);
 
 	for(FrameHessian* host : frameHessians)	// go through all active frames
 	{
@@ -987,6 +1017,60 @@ void FullSystem::activatePointsMT()
 				host->immaturePointsDense[i]=0;
 				continue;
 			}
+
+			// Activate only if this is true.
+			// Don't activate if immature point outlier or unintialized
+			// Activate if immature point was
+			// traced along a good path, has good energy quality, and realistic depth
+			bool canActivate = (ph->lastTraceStatus == IPS_GOOD
+					|| ph->lastTraceStatus == IPS_SKIPPED
+					|| ph->lastTraceStatus == IPS_BADCONDITION
+					|| ph->lastTraceStatus == IPS_OOB )
+							&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
+							&& ph->quality > globalSettings.setting_minTraceQualityDense
+							&& (ph->idepth_max+ph->idepth_min) > 0;
+
+			// if I cannot activate the point, skip it. Maybe also delete it.
+			if(!canActivate)
+			{
+				// if point will be out afterwards due 
+				// to being oob or in a deleted frame, delete it instead
+				if(ph->host->flaggedForMarginalization || ph->lastTraceStatus == IPS_OOB)
+				{
+					// immature_notReady_deleted++;
+					delete ph;
+					host->immaturePointsDense[i]=0;
+				}
+				// immature_notReady_skipped++;
+				continue;
+			}
+
+			// ============== Add immature point to activation list if it meets conditions ===================
+			// Determine if the point is far away enough from other points
+			// Points are only activated if it has good spacing compared to other active points
+			// once projected on the newest keyframe
+			Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*(0.5f*(ph->idepth_max+ph->idepth_min));
+			int u = ptp[0] / ptp[2] + 0.5f;
+			int v = ptp[1] / ptp[2] + 0.5f;
+
+			if((u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
+			{
+				// Find distance to closest point
+				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
+				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
+
+				if((dist>=currentMinActDist * ph->my_type * 1.5) 
+				&& (distDense>=currentMinActDist * ph->my_type * 1.5)) // check if point meets density requirements
+				{
+					coarseDistanceMapDense->addIntoDistFinal(u,v);
+					toOptimizeDense.push_back(ph); // add point to list of points to be optimized
+				}
+			}
+			else
+			{
+				delete ph;
+				host->immaturePointsDense[i]=0;
+			}
 		}
 	}
 
@@ -1030,6 +1114,40 @@ void FullSystem::activatePointsMT()
 		else
 		{
 			assert(newpoint == 0 || newpoint == (PointHessian*)((long)(-1)));
+		}
+	}
+
+
+	std::vector<ImmaturePointHessian*> optimizedDense; optimizedDense.resize(toOptimizeDense.size());
+
+	if(!globalSettings.settings_no_multiThreading)
+		treadReduce.reduce(boost::bind(&FullSystem::activatePointsMT_ReductorDense, this, &optimizedDense, &toOptimizeDense, _1, _2, _3, _4), 0, toOptimizeDense.size(), 50);
+	else
+		activatePointsMT_ReductorDense(&optimizedDense, &toOptimizeDense, 0, toOptimizeDense.size(), 0, 0);
+
+
+	for(unsigned k=0;k<toOptimizeDense.size();k++)
+	{
+		ImmaturePointHessian* newpoint = optimizedDense[k];
+		ImmaturePoint* ph = toOptimizeDense[k];
+
+		if(newpoint != 0 && newpoint != (ImmaturePointHessian*)((long)(-1)))
+		{
+			// Add new point into the optimization and active point list
+			// Remove point from immature point list
+			newpoint->host->immaturePointsDense[ph->idxInImmaturePoints]=0;
+			// Add active point
+			newpoint->host->immatureHessians.push_back(newpoint);
+			delete ph;
+		}
+		else if(newpoint == (ImmaturePointHessian*)((long)(-1)) || ph->lastTraceStatus==IPS_OOB)
+		{
+			ph->host->immaturePointsDense[ph->idxInImmaturePoints]=0;
+            delete ph;
+		}
+		else
+		{
+			assert(newpoint == 0 || newpoint == (ImmaturePointHessian*)((long)(-1)));
 		}
 	}
 
@@ -1103,12 +1221,13 @@ void FullSystem::flagPointsForRemoval()
 				host->pointHessians[i]=0;
 				flag_nores++;
 			}
+			// Decide whether to marginalize point, consider point as outlier, or fully delete point
 			// Remove points that are out of bounds or are in frames that are to be marginalized
 			else if(ph->isOOB(fhsToKeepPoints, fhsToMargPoints) || host->flaggedForMarginalization)
 			{
 				flag_oob++;
 
-				if(ph->isInlierNew()) // Case for points with low residual values
+				if(ph->isInlierNew()) // Case for points with high number of residuals
 				{
 					flag_in++;
 					int ngoodRes=0;
@@ -1150,6 +1269,44 @@ void FullSystem::flagPointsForRemoval()
 			}
 		}
 
+		for(unsigned int i=0;i<host->immatureHessians.size();i++)
+		{
+			ImmaturePointHessian* imph = host->immatureHessians[i];
+			if(imph==0) continue;
+
+			// Remove points that have invalid depths or no more residuals
+			if(imph->currentIdepth < globalSettings.setting_minIdepth || imph->residuals.size()==0)
+			{
+				host->immatureHessiansOut.push_back(imph);
+				host->immatureHessians[i]=0;
+			}
+
+			else if(imph->isOOB(fhsToKeepPoints, fhsToMargPoints, globalSettings.setting_minGoodActiveResForMarg) 
+				|| host->flaggedForMarginalization)
+			{
+				if(imph->isInlierNew(globalSettings.setting_minGoodActiveResForMarg, 
+					globalSettings.setting_minGoodResForMarg)) // Case for points with high number of residuals
+				{
+					int ngoodRes=0;
+
+                    if(imph->lastHdd > globalSettings.setting_minIdepthH_marg)
+					{
+						host->immatureHessiansMarginalized.push_back(imph);
+					}
+					else
+					{
+						host->immatureHessiansOut.push_back(imph);
+					}
+				}
+				else
+				{
+					host->immatureHessiansOut.push_back(imph);
+				}
+
+				host->immatureHessians[i]=0;
+			}
+		}
+
 		// Set the pointHessians list to exclude the removed points
 		for(int i=0;i<(int)host->pointHessians.size();i++)
 		{
@@ -1157,6 +1314,17 @@ void FullSystem::flagPointsForRemoval()
 			{
 				host->pointHessians[i] = host->pointHessians.back();
 				host->pointHessians.pop_back();
+				i--;
+			}
+		}
+
+		// Set the immatureHessians list to exclude the removed points
+		for(int i=0;i<(int)host->immatureHessians.size();i++)
+		{
+			if(host->immatureHessians[i]==0)
+			{
+				host->immatureHessians[i] = host->immatureHessians.back();
+				host->immatureHessians.pop_back();
 				i--;
 			}
 		}
@@ -1383,8 +1551,8 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 		if(globalSettings.setting_keyframesPerSecond > 0) // fixed keyframe rate
 		{
 			// Make keyframe at a set frequency
-			needToMakeKF = allFrameHistory.size()== 1 ||
-					(fh->shell->timestamp - allKeyFramesHistory.back()->timestamp) > 0.95f/globalSettings.setting_keyframesPerSecond;
+			needToMakeKF = (allFrameHistory.size()== 1 ||
+					(fh->shell->timestamp - allKeyFramesHistory.back()->timestamp) > 0.95f/globalSettings.setting_keyframesPerSecond);
 		}
 		else // makes keyframe under specific conditions
 		{
@@ -1398,14 +1566,14 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 			// 4. Residual is too high.
 			// 5. If max time between keyframes is surpassed.
 			// 6. The IMU system needs a keyframe.
-			needToMakeKF = allFrameHistory.size()== 1 ||
+			needToMakeKF = (allFrameHistory.size()== 1 ||
 					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightT *  sqrtf((double)tres[1]) / (wG[0]+hG[0]) + 			// Translation flow
 					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightR *  sqrtf((double)tres[2]) / (wG[0]+hG[0]) + 			// Rotation flow
 					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightRT * sqrtf((double)tres[3]) / (wG[0]+hG[0]) + 			// Overal flow
 					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxAffineWeight * fabs(logf((float)refToFh[0])) > 1 || 				// Exposure changes
 					2*coarseTracker->firstCoarseRMSE < tres[0] ||														// Residual value
                     (globalSettings.setting_maxTimeBetweenKeyframes > 0 && timeSinceLastKeyframe > globalSettings.setting_maxTimeBetweenKeyframes) || // Time between keyframes
-                    forceKF;																							// IMU system needs keyframe
+                    forceKF);																							// IMU system needs keyframe
 
 			if(needToMakeKF && !setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
             {
@@ -1474,10 +1642,25 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
         timeLastStuff.end();
         coarseTrackingTime.end();
 		deliverTrackedFrame(fh, needToMakeKF);
+
 		return;
 	}
 }
 
+void FullSystem::cleanUpFrames()
+{
+	removeOutliers();
+
+	flagPointsForRemoval();
+
+	FrameHessian* latest = frameHessians.back();
+	for(FrameHessian* fh : frameHessians)
+	{
+		if(fh != latest){
+			cleanFrame(fh);
+		}
+	}
+}
 
 /**
  * @brief Creates a keyframe or non-keyframe
@@ -1798,6 +1981,16 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 			ph->lastResiduals[0] = std::pair<PointFrameResidual*, ResState>(r, ResState::IN);
 			numFwdResAdde+=1;
 		}
+
+		for(ImmaturePointHessian* ph : fh1->immatureHessians)
+		{
+			ImmaturePointResidual tempRes;
+			tempRes.state_NewEnergy = tempRes.state_energy = 0;
+			tempRes.state_NewState = ResState::OUTLIER;
+			tempRes.state_state = ResState::IN;
+			tempRes.target = fh;
+			ph->residuals.push_back(tempRes);
+		}
 	}
 
     timeMeasurementAddFrame.end();
@@ -1817,6 +2010,16 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 	// =========================== OPTIMIZE ALL!!!!! =========================
 	fh->frameEnergyTH = frameHessians.back()->frameEnergyTH;
 	float rmse = optimize(globalSettings.setting_maxOptIterations);
+
+	for(FrameHessian* host : frameHessians){
+		std::vector<ImmaturePointHessian*>* toOptimize = &(host->immatureHessians);
+		if(toOptimize->size()>0){
+			if(!globalSettings.settings_no_multiThreading)
+				treadReduce.reduce(boost::bind(&FullSystem::optimizeDensePointsMT_Reductor, this, toOptimize, _1, _2, _3, _4), 0, toOptimize->size(), 50);
+			else
+				optimizeDensePointsMT_Reductor(toOptimize, 0, toOptimize->size(), 0, 0);
+		}
+	}
 
 
 	// =========================== Figure Out if INITIALIZATION FAILED =========================
@@ -1995,7 +2198,7 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 		if(rand()/(float)RAND_MAX > keepPercentage) continue;
 
 		Pnt* point = coarseInitializer->points[0]+i;
-		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, 0, wG[0], hG[0], firstFrame,point->my_type, &Hcalib, globalSettings);
+		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, wG[0], hG[0], firstFrame,point->my_type, &Hcalib, globalSettings);
 
 		if(!std::isfinite(pt->energyTH)) { delete pt; continue; }
 
@@ -2055,12 +2258,10 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 	int numPointsTotalDense = pixelSelectorDense->makeMaps(newFrame, selectionMapDense, selectionMap, globalSettings.setting_desiredImmatureDenseDensity);
 
 
-	newFrame->pointHessians.reserve(numPointsTotal*1.2f);
+	newFrame->pointHessians.reserve(static_cast<unsigned int>(numPointsTotal*1.2f));
 	//fh->pointHessiansInactive.reserve(numPointsTotal*1.2f);
-	newFrame->pointHessiansMarginalized.reserve(numPointsTotal*1.2f);
-	newFrame->pointHessiansOut.reserve(numPointsTotal*1.2f);
-
-	//newFrame->databasePoints = new DatabasePoint[numPointsTotal];
+	newFrame->pointHessiansMarginalized.reserve(static_cast<unsigned int>(numPointsTotal*1.2f));
+	newFrame->pointHessiansOut.reserve(static_cast<unsigned int>(numPointsTotal*1.2f));
 
 	// Makes immature points at the selectionMap points
 	for(int y=PATTERNPADDING+1;y<hG[0]-PATTERNPADDING-2;y++)
@@ -2069,37 +2270,20 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 		int i = x+y*wG[0];
 
 		if(selectionMap[i]!=0){
-			ImmaturePoint* impt = new ImmaturePoint(x, y, newFrame->databaseNum, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
+			ImmaturePoint* impt = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
 			if(!std::isfinite(impt->energyTH)) delete impt;
 			else{
 				newFrame->immaturePoints.push_back(impt);
-
-// TODO
-				// Data to frame database
-				//newFrame->databasePoints[newFrame->databaseNum].u = x;
-				//newFrame->databasePoints[newFrame->databaseNum].v = y;
-				//newFrame->databasePoints[newFrame->databaseNum].idepth = 0;
-				//newFrame->databasePoints[newFrame->databaseNum].isGood = false;
-				//newFrame->databaseNum++;
 			}
 		}
 
 		else if (selectionMapDense[i]!=0){
-			ImmaturePoint* imptd = new ImmaturePoint(x, y, 0, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
+			ImmaturePoint* imptd = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
 			if(!std::isfinite(imptd->energyTH)) delete imptd;
 			else newFrame->immaturePointsDense.push_back(imptd);
 		}
 	}
 
-// TODO
-	// Set up NN map
-	//newFrame->setUpFlann();
-
-	//for(unsigned int i=0;i<newFrame->immaturePointsDense.size();i++){
-	//	newFrame->immaturePointsDense[i]->NNActive=true;
-	//	newFrame->immaturePointsDense[i]->calculateNN();
-	//}
-	//printf("MADE %d IMMATURE POINTS!\n", (int)newFrame->immaturePoints.size());
 }
 
 
@@ -2152,6 +2336,7 @@ void FullSystem::printLogLine()
 				statistics_lastFineTrackRMSE << " "  <<
 				(int)statistics_numCreatedPoints << " "  <<
 				(int)statistics_numActivatedPoints << " "  <<
+				(int)statistics_numActivatedUnTrackedPoints << " " <<
 				(int)statistics_numDroppedPoints << " "  <<
 				(int)statistics_lastNumOptIts << " "  <<
 				ef->resInA << " "  <<

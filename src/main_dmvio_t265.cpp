@@ -178,6 +178,7 @@ void run(IOWrap::PangolinDSOViewer* viewer, Undistort* undistorter)
 
     }
 
+    fullSystem->cleanUpFrames();
     fullSystem->blockUntilMappingIsFinished();
 
     fullSystem->printResult(imuSettings.resultsPrefix + "result.txt", false, false, true);

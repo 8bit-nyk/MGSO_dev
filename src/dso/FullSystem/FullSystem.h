@@ -39,6 +39,7 @@
 #include "util/NumType.h"
 #include "FullSystem/Residuals.h"
 #include "FullSystem/HessianBlocks.h"
+#include "FullSystem/ImmaturePoint.h"
 #include "util/FrameShell.h"
 #include "util/IndexThreadReduce.h"
 #include "OptimizationBackend/EnergyFunctional.h"
@@ -65,6 +66,7 @@ struct PointHessian;
 class CoarseInitializer;
 struct ImmaturePointResidual;
 class ImmaturePointTemporaryHessian;
+class ImmaturePointHessian;
 class ImageAndExposure;
 class CoarseDistanceMap;
 
@@ -170,8 +172,12 @@ public:
 
 	// adds a new frame, and creates point & residual structs.
     void addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData* imuData, dmvio::GTData* gtData);
+	void cleanUpFrames();
 
 	// marginalizes a frame. drops / marginalizes points & residuals.
+	PC_output createPCOutput(PointHessian* p, SE3 camToWorld);
+	PC_output createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld);
+	void cleanFrame(FrameHessian* frame);
 	void marginalizeFrame(FrameHessian* frame);
 	void blockUntilMappingIsFinished();
 
@@ -223,8 +229,10 @@ private:
     // opt single point
 	int optimizePoint(PointHessian* point, int minObs, bool flagOOB);
 	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
+	ImmaturePointHessian* convertImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
 	bool optimizePointHandler(ImmaturePointTemporaryHessian* imh, const FRAMEPRECALCLIST precalcList, 
 		const float u_, const float v_, const float depth_, const float* colour_, const float* weights_);
+	void optimizeUntracked(ImmaturePointHessian* imh);
 	double linearizeIMResidual(
 		CalibHessian *  HCalib, const float outlierTHSlack,
 		ImmaturePointResidual& tmpRes, const FrameFramePrecalc* precalc,
@@ -260,6 +268,8 @@ private:
 	double calcMEnergy(bool useNewValues);
 	void linearizeAll_Reductor(bool fixLinearization, std::vector<PointFrameResidual*>* toRemove, int min, int max, Vec10* stats, int tid);
 	void activatePointsMT_Reductor(std::vector<PointHessian*>* optimized,std::vector<ImmaturePoint*>* toOptimize,int min, int max, Vec10* stats, int tid);
+	void activatePointsMT_ReductorDense(std::vector<ImmaturePointHessian*>* optimized,std::vector<ImmaturePoint*>* toOptimize,int min, int max, Vec10* stats, int tid);
+	void optimizeDensePointsMT_Reductor(std::vector<ImmaturePointHessian*>* toOptimize, int min, int max, Vec10* stats, int tid);
 	void applyRes_Reductor(bool copyJacobians, int min, int max, Vec10* stats, int tid);
 
 	void printOptRes(const Vec3 &res, double resL, double resM, double resPrior, double LExact, float a, float b);
@@ -295,6 +305,7 @@ private:
 	long int statistics_lastNumOptIts;
 	long int statistics_numDroppedPoints;
 	long int statistics_numActivatedPoints;
+	long int statistics_numActivatedUnTrackedPoints;
 	long int statistics_numCreatedPoints;
 	long int statistics_numForceDroppedResBwd;
 	long int statistics_numForceDroppedResFwd;
@@ -325,6 +336,7 @@ private:
 	std::unique_ptr<PixelSelector> pixelSelector;
 	std::unique_ptr<PixelSelector> pixelSelectorDense;
 	std::unique_ptr<CoarseDistanceMap> coarseDistanceMap;
+	std::unique_ptr<CoarseDistanceMap> coarseDistanceMapDense;
 
 	std::vector<FrameHessian*> frameHessians;			// ONLY changed in marginalizeFrame and addFrame.
 	std::vector<PointFrameResidual*> activeResiduals;

@@ -37,6 +37,7 @@
 #include "FullSystem/FullSystem.h"
 #include "FullSystem/HessianBlocks.h"
 #include "FullSystem/Residuals.h"
+#include "FullSystem/ImmaturePoint.h"
 #include "OptimizationBackend/EnergyFunctionalStructs.h"
 #include "IOWrapper/ImageRW.h"
 #include <algorithm>
@@ -1105,7 +1106,7 @@ CoarseDistanceMap::~CoarseDistanceMap()
  */
 void CoarseDistanceMap::makeDistanceMap(
 		std::vector<FrameHessian*> frameHessians,
-		FrameHessian* frame)
+		FrameHessian* frame, bool useDense)
 {
 	int w1 = w[1];
 	int h1 = h[1];
@@ -1126,22 +1127,39 @@ void CoarseDistanceMap::makeDistanceMap(
 		Mat33f KRKi = (K[1] * fhToNew.rotationMatrix().cast<float>() * Ki[0]);
 		Vec3f Kt = (K[1] * fhToNew.translation().cast<float>());
 
-		for(PointHessian* ph : fh->pointHessians) // for all points in frame
-		{
-			assert(ph->status == PointHessian::ACTIVE);
-			// Get transformed position of points
-			Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*ph->idepth_scaled;
-			int u = ptp[0] / ptp[2] + 0.5f;
-			int v = ptp[1] / ptp[2] + 0.5f;
+		if (!useDense){
+			for(PointHessian* ph : fh->pointHessians) // for all points in frame
+			{
+				assert(ph->status == PointHessian::ACTIVE);
+				// Get transformed position of points
+				Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*ph->idepth_scaled;
+				int u = ptp[0] / ptp[2] + 0.5f;
+				int v = ptp[1] / ptp[2] + 0.5f;
 
-			if(!(u > 0 && v > 0 && u < w[1] && v < h[1])) continue;
-			fwdWarpedIDDistFinal[u+w1*v]=0;
-			bfsList1[numItems] = Eigen::Vector2i(u,v);
-			numItems++;
+				if(!(u > 0 && v > 0 && u < w[1] && v < h[1])) continue;
+				fwdWarpedIDDistFinal[u+w1*v]=0;
+				bfsList1[numItems] = Eigen::Vector2i(u,v);
+				numItems++;
+			}
+		} else{
+			for(ImmaturePointHessian* ph : fh->immatureHessians) // for all active immature points in frame
+			{
+				if(ph->status==ImmaturePointHessian::ACTIVE){
+					// Get transformed position of points
+					Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*ph->currentIdepth;
+					int u = ptp[0] / ptp[2] + 0.5f;
+					int v = ptp[1] / ptp[2] + 0.5f;
+
+					if(!(u > 0 && v > 0 && u < w[1] && v < h[1])) continue;
+					fwdWarpedIDDistFinal[u+w1*v]=0;
+					bfsList1[numItems] = Eigen::Vector2i(u,v);
+					numItems++;
+				}
+			}
 		}
 	}
 
-	growDistBFS(numItems);
+	if(numItems>0) growDistBFS(numItems);
 }
 
 void CoarseDistanceMap::makeInlierVotes(std::vector<FrameHessian*> frameHessians)

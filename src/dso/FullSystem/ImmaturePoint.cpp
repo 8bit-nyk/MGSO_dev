@@ -43,8 +43,8 @@ namespace dso
  * @param type 		Pyramid level point is detected in
  * @param HCalib 
  */
-ImmaturePoint::ImmaturePoint(int u_, int v_, int databaseID_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
-: globalSettings(globalSettings_), u(u_), v(v_), databaseID(databaseID_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
+ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
+: globalSettings(globalSettings_), u(u_), v(v_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
 {
 	wG0 = ww;
 	hG0 = hh;
@@ -87,9 +87,6 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, int databaseID_, int ww, int hh, Fr
 
 	idepth_GT=0;
 	quality=10000;
-
-	memset(NNIDs, -1, 10);
-	NNActive = false;
 }
 
 /**
@@ -505,10 +502,5 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 	lastTraceUV = Vec2f(bestU, bestV);
 	return lastTraceStatus = ImmaturePointStatus::IPS_GOOD;
 }
-
-void ImmaturePoint::calculateNN()
-{
-	host->returnNN(u, v, NNIDs);
-};
 
 }

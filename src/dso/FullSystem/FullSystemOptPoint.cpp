@@ -153,11 +153,11 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 	imh->currentIdepth=depth_; // Initial depth from immature point
 
 	// Initial calculations
-	for(int i=0;i<imh->nres;i++)
+	for(int i=0;i<imh->residuals.size();i++)
 	{
 		const FrameFramePrecalc* precalcSent = &(precalcList[imh->residuals[i].target->idx]);
 		// Calculate residual of immature point for all connected frames
-		imh->lastEnergy += linearizeIMResidual(&Hcalib, 1024, imh->residuals[i], precalcSent, 
+		imh->lastEnergy += linearizeIMResidual(&Hcalib, 1, imh->residuals[i], precalcSent, 
 			u_, v_, colour_, weights_, imh->lastHdd, imh->lastbd, imh->currentIdepth);
 		imh->residuals[i].state_state = imh->residuals[i].state_NewState;
 		imh->residuals[i].state_energy = imh->residuals[i].state_NewEnergy;
@@ -166,13 +166,13 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 	if(!std::isfinite(imh->lastEnergy) || imh->lastHdd < globalSettings.setting_minIdepthH_act)
 	{
 		if(print)
-			printf("OptPoint: Not well-constrained (%d res, H=%.1f). E=%f. SKIP!\n",
-				imh->nres, imh->lastHdd, imh->lastEnergy);
+			printf("OptPoint: Not well-constrained (%lu res, H=%.1f). E=%f. SKIP!\n",
+				imh->residuals.size(), imh->lastHdd, imh->lastEnergy);
 		return false;
 	}
 
-	if(print) printf("Activate point. %d residuals. H=%f. Initial Energy: %f. Initial Id=%f\n" ,
-			imh->nres, imh->lastHdd, imh->lastEnergy, imh->currentIdepth);
+	if(print) printf("Activate point. %lu residuals. H=%f. Initial Energy: %f. Initial Id=%f\n" ,
+			imh->residuals.size(), imh->lastHdd, imh->lastEnergy, imh->currentIdepth);
 
 	// Optimize new values (depth) for activated point
 	float lambda = 0.1;
@@ -184,7 +184,7 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 		float newIdepth = imh->currentIdepth - step;
 
 		float newHdd=0; float newbd=0; float newEnergy=0;
-		for(int i=0;i<imh->nres;i++){
+		for(int i=0;i<imh->residuals.size();i++){
 			const FrameFramePrecalc* precalcSent = &(precalcList[(imh->residuals[i]).target->idx]);
 			newEnergy += linearizeIMResidual(&Hcalib, 1, imh->residuals[i], 
 			precalcSent, u_, v_, colour_, weights_, 
@@ -193,8 +193,8 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 
 		if(!std::isfinite(imh->lastEnergy) || newHdd < globalSettings.setting_minIdepthH_act)
 		{
-			if(print) printf("OptPoint: Not well-constrained (%d res, H=%.1f). E=%f. SKIP!\n",
-					imh->nres,
+			if(print) printf("OptPoint: Not well-constrained (%lu res, H=%.1f). E=%f. SKIP!\n",
+					imh->residuals.size(),
 					newHdd,
 					imh->lastEnergy);
 			return false;
@@ -214,7 +214,7 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 			imh->lastbd = newbd;
 			imh->lastEnergy = newEnergy;
 
-			for(int i=0;i<imh->nres;i++)
+			for(int i=0;i<imh->residuals.size();i++)
 			{
 				imh->residuals[i].state_state = imh->residuals[i].state_NewState;
 				imh->residuals[i].state_energy = imh->residuals[i].state_NewEnergy;
@@ -234,6 +234,115 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 	return true;
 }
 
+void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
+{
+	if(imh->status!=ImmaturePointHessian::ACTIVE) return;
+	if(imh->residuals.size() <= 0) return;
+
+	bool print = false;
+
+	if(!std::isfinite(imh->lastEnergy) || imh->lastHdd < globalSettings.setting_minIdepthH_act)
+	{
+		if(print)
+			printf("OptPoint: Not well-constrained (%lu res, H=%.1f). E=%f. SKIP!\n",
+				imh->residuals.size(), imh->lastHdd, imh->lastEnergy);
+		imh->status = ImmaturePointHessian::OUTLIER;
+		return;
+	}
+
+	if(print) printf("Activate point. %lu residuals. H=%f. Initial Energy: %f. Initial Id=%f\n" ,
+			imh->residuals.size(), imh->lastHdd, imh->lastEnergy, imh->currentIdepth);
+
+	// Optimize new values (depth) for activated point
+	float lambda = 0.1;
+	for(int iteration=0;iteration<globalSettings.setting_GNItsOnPointActivation;iteration++)
+	{
+		float H = imh->lastHdd;
+		H *= 1+lambda;
+		float step = (1.0/H) * imh->lastbd;
+		float newIdepth = imh->currentIdepth - step;
+
+		float newHdd=0; float newbd=0; float newEnergy=0;
+		for(int i=0;i<imh->residuals.size();i++){
+			const FrameFramePrecalc* precalcSent = &(imh->host->targetPrecalc[(imh->residuals[i]).target->idx]);
+			newEnergy += linearizeIMResidual(&Hcalib, globalSettings.setting_energyOutlierMultiple, imh->residuals[i], 
+			precalcSent, imh->u, imh->v, imh->color, imh->weights, 
+			newHdd, newbd, newIdepth);
+		}
+
+		if(!std::isfinite(imh->lastEnergy) || newHdd < globalSettings.setting_minIdepthH_act)
+		{
+			if(print) printf("OptPoint: Not well-constrained (%lu res, H=%.1f). E=%f. SKIP!\n",
+					imh->residuals.size(),
+					newHdd,
+					imh->lastEnergy);
+			imh->status = ImmaturePointHessian::OUTLIER;
+			return;
+		}
+
+		if(print) printf("%s %d (L %.2f) %s: %f -> %f (idepth %f)!\n",
+				(true || newEnergy < imh->lastEnergy) ? "ACCEPT" : "REJECT",
+				iteration,
+				log10(lambda),
+				"",
+				imh->lastEnergy, newEnergy, newIdepth);
+
+		if(newEnergy < imh->lastEnergy) // use new values and increase step
+		{
+			imh->currentIdepth = newIdepth;
+			imh->lastHdd = newHdd;
+			imh->lastbd = newbd;
+			imh->lastEnergy = newEnergy;
+
+			for(int i=0;i<imh->residuals.size();i++)
+			{
+				imh->residuals[i].state_state = imh->residuals[i].state_NewState;
+				imh->residuals[i].state_energy = imh->residuals[i].state_NewEnergy;
+			}
+
+			lambda *= 0.5;
+		}
+		else // decrease step
+		{
+			lambda *= 5;
+		}
+
+		if(fabsf(step) < 0.0001*imh->currentIdepth)
+			break;
+	}
+
+	// Remove OOB residuals
+	for(int i=0;i<imh->residuals.size();i++){
+		if(imh->residuals[i].state_state == ResState::OOB){
+			imh->residuals[i] = imh->residuals.back();
+			imh->residuals.pop_back();
+			i--;
+		}
+	}
+
+	unsigned int newNumGoodRes = 0;
+	for(int i=0;i<imh->residuals.size();i++){
+		if(imh->residuals[i].state_state == ResState::IN){
+			newNumGoodRes++;
+		}
+	}
+	imh->numGoodRes = newNumGoodRes;
+
+	for(int i=0;i<imh->residuals.size();i++){
+		if(imh->residuals[i].state_state == ResState::IN){
+			FrameFramePrecalc precalcSent = imh->host->targetPrecalc[(imh->residuals[i]).target->idx];
+			Vec3f ptp_inf = precalcSent.PRE_KRKiTll * Vec3f(imh->u,imh->v,1);	// projected point assuming infinite depth.
+			Vec3f ptp = ptp_inf + precalcSent.PRE_KtTll*(imh->currentIdepth);	// projected point with real depth.
+			float relBS = 0.01*((ptp_inf.head<2>() / ptp_inf[2])-(ptp.head<2>() / ptp[2])).norm();
+
+		if(relBS > imh->maxRelBaseline)
+			imh->maxRelBaseline = relBS;
+		}
+	}
+
+	return;
+}
+
 /**
  * @brief Do optimization calculations for immature points that are being activated
  * 
@@ -251,20 +360,20 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 		ImmaturePoint* point, int minObs,
 		ImmaturePointTemporaryHessian* imh)
 {
-	imh->nres = 0;
 	for(FrameHessian* fh : frameHessians) // for all active frames
 	{
 		// Initialize variables for all connected frames
 		if(fh != point->host)
 		{
-			imh->residuals[imh->nres].state_NewEnergy = imh->residuals[imh->nres].state_energy = 0;
-			imh->residuals[imh->nres].state_NewState = ResState::OUTLIER;
-			imh->residuals[imh->nres].state_state = ResState::IN;
-			imh->residuals[imh->nres].target = fh;
-			imh->nres++;
+			ImmaturePointResidual tempRes;
+			tempRes.state_NewEnergy = tempRes.state_energy = 0;
+			tempRes.state_NewState = ResState::OUTLIER;
+			tempRes.state_state = ResState::IN;
+			tempRes.target = fh;
+			imh->residuals.push_back(tempRes);
 		}
 	}
-	assert(imh->nres == ((int)frameHessians.size())-1);
+	assert(imh->residuals.size() == ((int)frameHessians.size()-1));
 
 	bool print = false;
 
@@ -282,7 +391,7 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 
 
 	imh->numGoodRes=0;
-	for(int i=0;i<imh->nres;i++)
+	for(int i=0;i<imh->residuals.size();i++)
 		if(imh->residuals[i].state_state == ResState::IN) imh->numGoodRes++;
 
 	if(imh->numGoodRes < minObs)
@@ -303,14 +412,8 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 	p->setIdepth(imh->currentIdepth);
 	p->setPointStatus(PointHessian::ACTIVE);
 
-// TODO
-	//if (p->host->databaseNum>0){
-	//	p->host->databasePoints[p->databaseID].isGood=true;
-	//	p->host->databasePoints[p->databaseID].idepth=currentIdepth;
-	//}
-
 	// Do all of the required optimization calculations for the new points
-	for(int i=0;i<imh->nres;i++)
+	for(int i=0;i<imh->residuals.size();i++)
 		if(imh->residuals[i].state_state == ResState::IN)
 		{
 			PointFrameResidual* r = new PointFrameResidual(wG[0], hG[0], p, p->host, imh->residuals[i].target, std::addressof(globalSettings));
@@ -336,4 +439,86 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 	statistics_numActivatedPoints++;
 	return p;
 }
+
+/**
+ * @brief Do optimization calculations for immature points that are being activated
+ * 
+ * Outputs a point that won't be used for tracking
+ * 
+ * For all of the active frames
+ * - Starts by calculating an optimized depth value
+ * - Checks the energy from the optimization to determine if the point should count as visible in a frame
+ * - Creates a untracked point struct for the activated point and frame with the immature point values and new depth
+ * 
+ * @param point 			List of immature points that are to be optimized
+ * @param minObs 
+ * @param residuals 		Residual calculations
+ * @return ImmaturePointHessian* 	Output array of activated points
+ */
+ImmaturePointHessian* FullSystem::convertImmaturePoint(
+		ImmaturePoint* point, int minObs,
+		ImmaturePointTemporaryHessian* imh)
+{
+	for(FrameHessian* fh : frameHessians) // for all active frames
+	{
+		// Initialize variables for all connected frames
+		if(fh != point->host)
+		{
+			ImmaturePointResidual tempRes;
+			tempRes.state_NewEnergy = tempRes.state_energy = 0;
+			tempRes.state_NewState = ResState::OUTLIER;
+			tempRes.state_state = ResState::IN;
+			tempRes.target = fh;
+			imh->residuals.push_back(tempRes);
+		}
+	}
+	assert(imh->residuals.size() == ((int)frameHessians.size()-1));
+
+	bool print = false;
+
+	if(!optimizePointHandler(imh, point->host->targetPrecalc, 
+		point->u, point->v, (point->idepth_max+point->idepth_min)*0.5f,
+		point->color, point->weights)){
+		return (ImmaturePointHessian*)((long)(-1));
+	}
+
+	if(!std::isfinite(imh->currentIdepth))
+	{
+		printf("MAJOR ERROR! point idepth is nan after initialization (%f).\n", imh->currentIdepth);
+		return (ImmaturePointHessian*)((long)(-1));		// yeah I'm like 99% sure this is OK on 32bit systems.
+	}
+
+	imh->numGoodRes=0;
+	for(int i=0;i<imh->residuals.size();i++)
+		if(imh->residuals[i].state_state == ResState::IN) imh->numGoodRes++;
+
+	if(imh->numGoodRes < minObs)
+	{
+		if(print) printf("OptPoint: OUTLIER!\n");
+		return (ImmaturePointHessian*)((long)(-1));		// 99% sure this is OK on 32bit systems.
+	}
+
+	// Set new PointHessian and PointFrameResidual structs for activated points
+	ImmaturePointHessian* p = new ImmaturePointHessian(point, imh, imh->numGoodRes);
+	p->status = ImmaturePointHessian::ACTIVE;
+
+	for(int i=0;i<p->residuals.size();i++){
+		if(p->residuals[i].state_state == ResState::IN){
+			FrameFramePrecalc precalcSent = p->host->targetPrecalc[(p->residuals[i]).target->idx];
+			Vec3f ptp_inf = precalcSent.PRE_KRKiTll * Vec3f(p->u,p->v,1);	// projected point assuming infinite depth.
+			Vec3f ptp = ptp_inf + precalcSent.PRE_KtTll*(p->currentIdepth);	// projected point with real depth.
+			float relBS = 0.01*((ptp_inf.head<2>() / ptp_inf[2])-(ptp.head<2>() / ptp[2])).norm();
+
+		if(relBS > p->maxRelBaseline)
+			p->maxRelBaseline = relBS;
+		}
+	}
+
+	if(print) printf("Point activated!\n");
+
+	statistics_numActivatedUnTrackedPoints++;
+	return p;
+}
+
+
 }

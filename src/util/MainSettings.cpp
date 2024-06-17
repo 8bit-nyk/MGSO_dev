@@ -159,6 +159,9 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("setting_minGradHistCut", globalSettings.setting_minGradHistCut);
     set.registerArg("setting_minGradHistAddDense", globalSettings.setting_minGradHistAddDense);
     set.registerArg("setting_minGradHistCutDense", globalSettings.setting_minGradHistCutDense);
+    set.registerArg("setting_minTraceQuality", globalSettings.setting_minTraceQuality);
+    set.registerArg("setting_minTraceQualityDense", globalSettings.setting_minTraceQualityDense);
+    set.registerArg("setting_energyOutlierMultiple", globalSettings.setting_energyOutlierMultiple);
 
     // Debug message controller
     // Turns off debug messages for functions in DSO

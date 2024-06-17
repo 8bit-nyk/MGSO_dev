@@ -60,10 +60,6 @@ public:
 	int wG0;
 	int hG0;
 
-	int databaseID;
-	int NNIDs[10];
-	bool NNActive;
-
 	// static values
 	float color[MAX_RES_PER_POINT];
 	float weights[MAX_RES_PER_POINT];
@@ -85,7 +81,7 @@ public:
 
 	float idepth_min;
 	float idepth_max;
-	ImmaturePoint(int u_, int v_, int databaseID, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_);
+	ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_);
 	~ImmaturePoint();
 
 	ImmaturePointStatus traceOn(FrameHessian* frame, const Mat33f &hostToFrame_KRKi, const Vec3f &hostToFrame_Kt, const Vec2f &hostToFrame_affine, CalibHessian* HCalib, bool debugPrint=false);
@@ -95,8 +91,6 @@ public:
 	float lastTracePixelInterval;
 
 	float idepth_GT;
-
-	void calculateNN();
 
 private:
 	GlobalSettings& globalSettings;
@@ -114,7 +108,6 @@ public:
 	float lastbd;
 	float currentIdepth;
 
-	int nres;
 	int numGoodRes;
 
 	explicit ImmaturePointTemporaryHessian(int num_res){
@@ -123,65 +116,110 @@ public:
 		lastbd = 0;
 		currentIdepth = 0;
 
-		nres = 0;
 		numGoodRes = 0;
 
 		residuals.reserve(num_res);
+
 	}
 
 	ImmaturePointTemporaryHessian(const ImmaturePointTemporaryHessian& t) = delete;
 
 	ImmaturePointTemporaryHessian& operator=(const ImmaturePointTemporaryHessian& t) = delete;
 
-	~ImmaturePointTemporaryHessian(){}
+	void release(){
+		lastEnergy = 0;
+		lastHdd = 0;
+		lastbd = 0;
+		currentIdepth = 0;
+
+		numGoodRes = 0;
+
+		residuals.clear();
+	};
+	inline ~ImmaturePointTemporaryHessian() {release();}
 };
 
 class ImmaturePointHessian: public ImmaturePointTemporaryHessian {
 	public:
-		enum imPtStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
-		imPtStatus status;
+		enum imStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
+		bool status;
 
 		int wG0;
 		int hG0;
 
-		float huberThreshold;
-
 		float color[MAX_RES_PER_POINT];
 		float weights[MAX_RES_PER_POINT];
+
+		Eigen::Vector3f colour3[MAX_RES_PER_POINT];
+		bool colourValid;
+		
 
 		int u;
 		int v;
 
+		float maxRelBaseline;
+
 		FrameHessian* host;
 	
-	explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr,
-	float huberThreshold_, int num_res): ImmaturePointTemporaryHessian{num_res},
-		huberThreshold{huberThreshold_},status{imPtStatus::INACTIVE}
+		explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr, int num_res): 
+			ImmaturePointTemporaryHessian{num_res},status{INACTIVE}
 		{
-		lastEnergy = tr->lastEnergy;
-		lastHdd = tr->lastHdd;
-		lastbd = tr->lastbd;
-		currentIdepth = tr->currentIdepth;
+			lastEnergy = tr->lastEnergy;
+			lastHdd = tr->lastHdd;
+			lastbd = tr->lastbd;
+			currentIdepth = tr->currentIdepth;
 
-		nres = num_res;
-		numGoodRes = tr->numGoodRes;
+			numGoodRes = tr->numGoodRes;
+			
+			for(unsigned int i = 0; i < tr->residuals.size(); i++){
+				if(tr->residuals[i].state_state == ResState::IN)
+					residuals.push_back(tr->residuals[i]);
+			}
+			
+			wG0 = rawpoint->wG0;
+			hG0 = rawpoint->hG0;
+
+			u = rawpoint->u;
+			v = rawpoint->v;
+
+			host = rawpoint->host;
+
+			maxRelBaseline = 0;
+
+			std::copy(std::begin(rawpoint->color), std::end(rawpoint->color), std::begin(color));
+			std::copy(std::begin(rawpoint->weights), std::end(rawpoint->weights), std::begin(weights));
 		
-		residuals.reserve(tr->residuals.size());
-		for(unsigned int i = 0; i < num_res; i++){
-			residuals[i] = tr->residuals[i];
+			if(rawpoint->colourValid){
+				colourValid = true;
+				for(int i = 0; i < PATTERNNUM; i++){
+						colour3[i] = rawpoint->colour3[i];
+				}
+			}else{
+				colourValid = false;
+			}
 		}
-		
-		wG0 = rawpoint->wG0;
-		hG0 = rawpoint->hG0;
 
-		u = rawpoint->u;
-		v = rawpoint->v;
+		inline bool isOOB(const std::vector<FrameHessian*>& toKeep, const std::vector<FrameHessian*>& toMarg,
+			float setting_minGoodActiveResForMarg) const
+		{
+			int visInToMarg = 0;
+			for(ImmaturePointResidual r : residuals)
+			{
+				if(r.state_state != ResState::IN) continue;
+				for(const FrameHessian* k : toMarg) if(r.target == k) visInToMarg++;
+			}
+			if((int)residuals.size() >= setting_minGoodActiveResForMarg &&
+					(int)residuals.size()-visInToMarg < setting_minGoodActiveResForMarg)
+				return true;
 
-		host = rawpoint->host;
+			return false;
+		}
 
-		std::copy(std::begin(rawpoint->color), std::end(rawpoint->color), std::begin(color));
-		std::copy(std::begin(rawpoint->weights), std::end(rawpoint->weights), std::begin(weights));
-	}
+		inline bool isInlierNew(float setting_minGoodActiveResForMarg, float setting_minGoodResForMarg)
+		{
+			return (int)residuals.size() >= setting_minGoodActiveResForMarg
+						&& numGoodRes >= setting_minGoodResForMarg;
+		}
 };
 
 

@@ -164,6 +164,60 @@ void FullSystem::flagFramesForMarginalization(FrameHessian* newFH)
 //	printf("\n");
 }
 
+PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
+{
+	float fxi = 1 / Hcalib.fxl();
+	float fyi = 1 / Hcalib.fyl();
+	float cxi = -Hcalib.cxl() / Hcalib.fxl();
+	float cyi = -Hcalib.cyl() / Hcalib.fyl();
+
+	PC_output tmp_point_output;
+	Eigen::Vector3d worldPoint = convert_uv_xyz(p->u, p->v, p->idepth, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+
+	tmp_point_output.x = worldPoint[0];
+	tmp_point_output.y = worldPoint[1];
+	tmp_point_output.z = worldPoint[2];
+
+	if(p->colourValid){
+		tmp_point_output.r = p->colour3[0][0];
+		tmp_point_output.g = p->colour3[0][1];
+		tmp_point_output.b = p->colour3[0][2];
+	} else{
+		tmp_point_output.r = p->color[0];
+		tmp_point_output.g = p->color[0];
+		tmp_point_output.b = p->color[0];
+	}
+
+	return tmp_point_output;
+}
+
+PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
+{
+	float fxi = 1 / Hcalib.fxl();
+	float fyi = 1 / Hcalib.fyl();
+	float cxi = -Hcalib.cxl() / Hcalib.fxl();
+	float cyi = -Hcalib.cyl() / Hcalib.fyl();
+
+	PC_output tmp_point_output;
+	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, im->currentIdepth, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+
+	tmp_point_output.x = worldPoint[0];
+	tmp_point_output.y = worldPoint[1];
+	tmp_point_output.z = worldPoint[2];
+
+	if(im->colourValid){
+		tmp_point_output.r = im->colour3[0][0];
+		tmp_point_output.g = im->colour3[0][1];
+		tmp_point_output.b = im->colour3[0][2];
+	} else{
+		tmp_point_output.r = im->color[0];
+		tmp_point_output.g = im->color[0];
+		tmp_point_output.b = im->color[0];
+	}
+
+	return tmp_point_output;
+}
+
 /**
  * @brief Marginalizes frame
  * 
@@ -213,6 +267,19 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 				}
 			}
 		}
+
+		for(ImmaturePointHessian* ph : fh->immatureHessians)
+		{
+			for(unsigned int i=0;i<ph->residuals.size();i++)
+			{
+				if(ph->residuals[i].target == frame)
+				{
+					ph->residuals[i] = ph->residuals.back();
+					ph->residuals.pop_back();
+					break;
+				}
+			}
+		}
 	}
 
     // ef->marginalizeFrame does not delete efFrame anymore, because it's field frameID was needed in dropResidual.
@@ -234,56 +301,14 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 
 	// Only marginalized points are included in the final output point cloud
 	if (globalSettings.setting_outputPC){
-		float fxi = 1 / Hcalib.fxl();
-		float fyi = 1 / Hcalib.fyl();
-		float cxi = -Hcalib.cxl() / Hcalib.fxl();
-		float cyi = -Hcalib.cyl() / Hcalib.fyl();
-
 		for(PointHessian* p : frame->pointHessiansMarginalized){
 			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
-				PC_output tmp_point_output;
-				Eigen::Vector3d worldPoint = convert_uv_xyz(p->u, p->v, p->idepth, fxi, fyi, cxi, cyi, firstPose.inverse() * frame->shell->camToWorld);
-
-				tmp_point_output.x = worldPoint[0];
-				tmp_point_output.y = worldPoint[1];
-				tmp_point_output.z = worldPoint[2];
-
-				if(p->colourValid){
-					tmp_point_output.r = p->colour3[0][0];
-					tmp_point_output.g = p->colour3[0][1];
-					tmp_point_output.b = p->colour3[0][2];
-				} else{
-					tmp_point_output.r = p->color[0];
-					tmp_point_output.g = p->color[0];
-					tmp_point_output.b = p->color[0];
-				}
-
-				allMargPointsHistory[p->point_id] = tmp_point_output;
+				allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
 			}
 		}
 
-		for(ImmaturePoint* im : frame->immaturePointsDense){
-			if (im->quality > 4.0 && im->lastTracePixelInterval < 8.0f && im->lastTraceStatus == IPS_OOB){
-				PC_output tmp_point_output;
-				float idepth = (im->idepth_min + im->idepth_max)/2.0f;
-				Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, idepth, fxi, fyi, cxi, cyi, firstPose.inverse() * frame->shell->camToWorld);
-
-				tmp_point_output.x = worldPoint[0];
-				tmp_point_output.y = worldPoint[1];
-				tmp_point_output.z = worldPoint[2];
-
-				if(im->colourValid){
-					tmp_point_output.r = im->colour3[0][0];
-					tmp_point_output.g = im->colour3[0][1];
-					tmp_point_output.b = im->colour3[0][2];
-				} else{
-					tmp_point_output.r = im->color[0];
-					tmp_point_output.g = im->color[0];
-					tmp_point_output.b = im->color[0];
-				}
-
-				allDensePointsHistory.push_back(tmp_point_output);
-			}
+		for(ImmaturePointHessian* im : frame->immatureHessiansMarginalized){	
+			allDensePointsHistory.push_back(createPCOutputIM(im,frame->shell->camToWorld));
 		}
 	}
 
@@ -315,4 +340,21 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
     setPrecalcValues();
 	ef->setAdjointsF(&Hcalib);
 }
+
+void FullSystem::cleanFrame(FrameHessian* frame)
+{
+	// Only marginalized points are included in the final output point cloud
+	if (globalSettings.setting_outputPC){
+		for(PointHessian* p : frame->pointHessiansMarginalized){
+			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
+				allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+			}
+		}
+
+		for(ImmaturePointHessian* im : frame->immatureHessiansMarginalized){	
+			allDensePointsHistory.push_back(createPCOutputIM(im,frame->shell->camToWorld));
+		}
+	}
+}
+
 }

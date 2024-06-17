@@ -143,7 +143,7 @@ public:
 
 	void makeDistanceMap(
 			std::vector<FrameHessian*> frameHessians,
-			FrameHessian* frame);
+			FrameHessian* frame, bool useDense=false);
 
 	void makeInlierVotes(
 			std::vector<FrameHessian*> frameHessians);
