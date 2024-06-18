@@ -142,6 +142,19 @@ double FullSystem::linearizeIMResidual(
 	return energyLeft;
 };
 
+/**
+ * @brief Helper function to create Point Hessians from immature points
+ * 
+ * @param imh 
+ * @param precalcList 
+ * @param u_ 
+ * @param v_ 
+ * @param depth_ 
+ * @param colour_ 
+ * @param weights_ 
+ * @return true 
+ * @return false 
+ */
 bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const FRAMEPRECALCLIST precalcList, 
 	const float u_, const float v_, const float depth_, const float* colour_, const float* weights_)
 {
@@ -234,6 +247,11 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
 	return true;
 }
 
+/**
+ * @brief Calculate the depth of points not used in tracking
+ * 
+ * @param imh 
+ */
 void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
 {
 	if(imh->status!=ImmaturePointHessian::ACTIVE) return;
