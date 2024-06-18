@@ -177,6 +177,7 @@ public:
 	// marginalizes a frame. drops / marginalizes points & residuals.
 	PC_output createPCOutput(PointHessian* p, SE3 camToWorld);
 	PC_output createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld);
+	PC_output createPCOutputIMStatic(ImmaturePoint* im, SE3 camToWorld);
 	void cleanFrame(FrameHessian* frame);
 	void marginalizeFrame(FrameHessian* frame);
 	void blockUntilMappingIsFinished();

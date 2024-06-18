@@ -145,6 +145,7 @@ void FrameHessian::release()
 	for(unsigned int i=0;i<immatureHessians.size();i++) delete immatureHessians[i];
 	for(unsigned int i=0;i<immatureHessiansMarginalized.size();i++) delete immatureHessiansMarginalized[i];
 	for(unsigned int i=0;i<immatureHessiansOut.size();i++) delete immatureHessiansOut[i];
+	for(unsigned int i=0;i<immaturePointsStatic.size();i++) delete immaturePointsStatic[i];
 
 	pointHessians.clear();
 	pointHessiansMarginalized.clear();
@@ -154,6 +155,7 @@ void FrameHessian::release()
 	immatureHessians.clear();
 	immatureHessiansMarginalized.clear();
 	immatureHessiansOut.clear();
+	immaturePointsStatic.clear();
 }
 
 

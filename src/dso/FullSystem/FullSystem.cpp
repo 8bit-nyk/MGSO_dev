@@ -926,6 +926,7 @@ void FullSystem::activatePointsMT()
 	//coarseTracker->debugPlotDistMap("distMap");
 	std::vector<ImmaturePoint*> toOptimize; toOptimize.reserve(20000);
 	std::vector<ImmaturePoint*> toOptimizeDense; toOptimizeDense.reserve(20000);
+	std::vector<ImmaturePoint*> toSetStatic; toSetStatic.reserve(20000);
 
 	for(FrameHessian* host : frameHessians)	// go through all active frames
 	{
@@ -1026,8 +1027,6 @@ void FullSystem::activatePointsMT()
 					|| ph->lastTraceStatus == IPS_SKIPPED
 					|| ph->lastTraceStatus == IPS_BADCONDITION
 					|| ph->lastTraceStatus == IPS_OOB )
-							&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
-							&& ph->quality > globalSettings.setting_minTraceQualityDense
 							&& (ph->idepth_max+ph->idepth_min) > 0;
 
 			// if I cannot activate the point, skip it. Maybe also delete it.
@@ -1041,6 +1040,7 @@ void FullSystem::activatePointsMT()
 					delete ph;
 					host->immaturePointsDense[i]=0;
 				}
+
 				// immature_notReady_skipped++;
 				continue;
 			}
@@ -1060,10 +1060,19 @@ void FullSystem::activatePointsMT()
 				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
 				if((dist>=currentMinActDist * ph->my_type * 1.5) 
-				&& (distDense>=currentMinActDist * ph->my_type * 1.5)) // check if point meets density requirements
+					&& (distDense>=currentMinActDist * ph->my_type * 1.5) // check if point meets density requirements
+					&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
+					&& ph->quality > globalSettings.setting_minTraceQualityDense)
 				{
 					coarseDistanceMapDense->addIntoDistFinal(u,v);
 					toOptimizeDense.push_back(ph); // add point to list of points to be optimized
+				} else if ((dist>=currentMinActDist * ph->my_type * 16) // Set static points for hole filling
+					&& (distDense>=currentMinActDist * ph->my_type * 16)
+					&& ph->quality > globalSettings.setting_minTraceQualityDense/4.0f
+					&& host->coarseNum>0)
+				{
+					coarseDistanceMapDense->addIntoDistFinal(u,v);
+					toSetStatic.push_back(ph);
 				}
 			}
 			else
@@ -1151,6 +1160,26 @@ void FullSystem::activatePointsMT()
 		}
 	}
 
+	// Create points to fill in areas without depth using interpolation
+	for(unsigned k=0;k<toSetStatic.size();k++)
+	{
+		ImmaturePoint* ph = toSetStatic[k];
+
+		double avg_depth = ph->host->interp(ph->u,ph->v);
+
+		if(avg_depth>0.000001){
+			ph->idepth_min = avg_depth;
+			ph->idepth_max = avg_depth;
+
+			ph->host->immaturePointsStatic.push_back(ph);
+
+			ph->host->immaturePointsDense[ph->idxInImmaturePoints] = 0;
+		} else {
+			ph->host->immaturePointsDense[ph->idxInImmaturePoints] = 0;
+            delete ph;
+		}
+	}
+
 	// Removes immature points that have been deleted from the frames
 	for(FrameHessian* host : frameHessians)
 	{
@@ -1174,6 +1203,7 @@ void FullSystem::activatePointsMT()
 			}
 		}
 	}
+
 }
 
 void FullSystem::activatePointsOldFirst()

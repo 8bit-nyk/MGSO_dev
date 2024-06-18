@@ -37,6 +37,8 @@
 #include "FullSystem/Residuals.h"
 #include "util/ImageAndExposure.h"
 
+#include "libInterpolate/Interpolators/_2D/LinearDelaunayTriangleInterpolator.hpp"
+
 #include <iterator>
 
 
@@ -151,6 +153,14 @@ struct FrameHessian
 	std::vector<ImmaturePointHessian*> immatureHessians;			// contains all active UNTRACKEDIMMATURE points.
 	std::vector<ImmaturePointHessian*> immatureHessiansMarginalized;		// contains all MARGINALIZED UNTRACKEDIMMATURE points
 	std::vector<ImmaturePointHessian*> immatureHessiansOut;		// contains all MARGINALIZED UNTRACKEDIMMATURE points
+	std::vector<ImmaturePoint*> immaturePointsStatic;
+
+	std::vector<float> coarseDepth;
+	std::vector<float> coarseU;
+	std::vector<float> coarseV;
+	unsigned int coarseNum;
+
+	_2D::LinearDelaunayTriangleInterpolator<float> interp;
 
 	Mat66 nullspaces_pose;
 	Mat42 nullspaces_affine;
@@ -273,7 +283,39 @@ struct FrameHessian
 
         addCamPrior = false;
 		colourValid = false;
+
+		coarseNum = 0;
+
+		coarseDepth.resize(wG[0]*hG[0]);
+		coarseU.resize(wG[0]*hG[0]);
+		coarseV.resize(wG[0]*hG[0]);
 	};
+
+	void setInterpolator(){
+		std::vector<float> sub_coarseDepth(coarseDepth.begin(),coarseDepth.begin() + coarseNum);
+		std::vector<float> sub_coarseU(coarseU.begin(),coarseU.begin() + coarseNum);
+		std::vector<float> sub_coarseV(coarseV.begin(),coarseV.begin() + coarseNum);
+		
+		interp.setData(sub_coarseU,sub_coarseV,sub_coarseDepth);
+	}
+
+	void resetCoarse()
+	{
+		std::fill(coarseDepth.begin(),coarseDepth.end(),0);
+		std::fill(coarseU.begin(),coarseU.end(),0);
+		std::fill(coarseV.begin(),coarseV.end(),0);
+
+		coarseNum = 0;
+	}
+
+	void addCoarse(float u, float v, float idepth)
+	{
+		coarseDepth[coarseNum] = idepth;
+		coarseU[coarseNum] = u;
+		coarseV[coarseNum] = v;
+
+		coarseNum++;
+	}
 
 	FrameHessian(FrameHessian const&) = delete;
     FrameHessian& operator=(FrameHessian const&) = delete;

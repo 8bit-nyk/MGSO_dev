@@ -41,6 +41,7 @@
 #include "OptimizationBackend/EnergyFunctionalStructs.h"
 #include "IOWrapper/ImageRW.h"
 #include <algorithm>
+#include <cmath>
 #include "util/TimeMeasurement.h"
 
 #if !defined(__SSE3__) && !defined(__SSE2__) && !defined(__SSE1__)
@@ -303,6 +304,11 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 
 	// Sets the semi-dense depth and pixel map for the reference frame
 	// normalize idepths and weights
+	// Also record the coarse map in the frame
+
+	FrameHessian* trackRef = frameHessians.back();
+	trackRef->resetCoarse();
+
 	for(int lvl=0; lvl<globalSettings.pyrLevelsUsed; lvl++)
 	{
 		float* weightSumsl = weightSums[lvl];
@@ -338,6 +344,9 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 						continue;	// just skip if something is wrong.
 					}
 					lpc_n++;
+
+					if(lvl<=0)
+						trackRef->addCoarse(x*pow(2,lvl),y*pow(2,lvl),idepthl[i]);
 				}
 				else
 					idepthl[i] = -1;
@@ -346,6 +355,9 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 			}
 		pc_n[lvl] = lpc_n;
 	}
+
+	// Interpolate the coarse depth map to unknown areas
+	trackRef->setInterpolator();
 }
 
 

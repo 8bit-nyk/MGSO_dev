@@ -164,6 +164,13 @@ void FullSystem::flagFramesForMarginalization(FrameHessian* newFH)
 //	printf("\n");
 }
 
+/**
+ * @brief Create PC output for PointHessian
+ * 
+ * @param p 
+ * @param camToWorld 
+ * @return PC_output 
+ */
 PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
 {
 	float fxi = 1 / Hcalib.fxl();
@@ -191,6 +198,13 @@ PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
 	return tmp_point_output;
 }
 
+/**
+ * @brief Create PC output for ImmaturePointHessian
+ * 
+ * @param p 
+ * @param camToWorld 
+ * @return PC_output 
+ */
 PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
 {
 	float fxi = 1 / Hcalib.fxl();
@@ -200,6 +214,40 @@ PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
 
 	PC_output tmp_point_output;
 	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, im->currentIdepth, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+
+	tmp_point_output.x = worldPoint[0];
+	tmp_point_output.y = worldPoint[1];
+	tmp_point_output.z = worldPoint[2];
+
+	if(im->colourValid){
+		tmp_point_output.r = im->colour3[0][0];
+		tmp_point_output.g = im->colour3[0][1];
+		tmp_point_output.b = im->colour3[0][2];
+	} else{
+		tmp_point_output.r = im->color[0];
+		tmp_point_output.g = im->color[0];
+		tmp_point_output.b = im->color[0];
+	}
+
+	return tmp_point_output;
+}
+
+/**
+ * @brief Create PC output for ImmaturePoints
+ * 
+ * @param p 
+ * @param camToWorld 
+ * @return PC_output 
+ */
+PC_output FullSystem::createPCOutputIMStatic(ImmaturePoint* im, SE3 camToWorld)
+{
+	float fxi = 1 / Hcalib.fxl();
+	float fyi = 1 / Hcalib.fyl();
+	float cxi = -Hcalib.cxl() / Hcalib.fxl();
+	float cyi = -Hcalib.cyl() / Hcalib.fyl();
+
+	PC_output tmp_point_output;
+	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, (im->idepth_min+im->idepth_max)/2.0f, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
 
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
@@ -299,7 +347,7 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 
 	auto frameID = frame->frameID;
 
-	// Only marginalized points are included in the final output point cloud
+	// Final output point cloud
 	if (globalSettings.setting_outputPC){
 		for(PointHessian* p : frame->pointHessiansMarginalized){
 			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
@@ -309,6 +357,10 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 
 		for(ImmaturePointHessian* im : frame->immatureHessiansMarginalized){	
 			allDensePointsHistory.push_back(createPCOutputIM(im,frame->shell->camToWorld));
+		}
+
+		for(ImmaturePoint* im : frame->immaturePointsStatic){	
+			allDensePointsHistory.push_back(createPCOutputIMStatic(im,frame->shell->camToWorld));
 		}
 	}
 
