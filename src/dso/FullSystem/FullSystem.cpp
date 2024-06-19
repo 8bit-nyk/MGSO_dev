@@ -1059,16 +1059,17 @@ void FullSystem::activatePointsMT()
 				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
-				if((dist>=currentMinActDist * ph->my_type * 1.5) 
-					&& (distDense>=currentMinActDist * ph->my_type * 1.5) // check if point meets density requirements
+				if((dist>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistDenseMultiple) 
+					&& (distDense>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistDenseMultiple) // check if point meets density requirements
 					&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
 					&& ph->quality > globalSettings.setting_minTraceQualityDense)
 				{
 					coarseDistanceMapDense->addIntoDistFinal(u,v);
 					toOptimizeDense.push_back(ph); // add point to list of points to be optimized
-				} else if ((dist>=currentMinActDist * ph->my_type * 16) // Set static points for hole filling
-					&& (distDense>=currentMinActDist * ph->my_type * 16)
-					&& ph->quality > globalSettings.setting_minTraceQualityDense/4.0f
+				} else if ((dist>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistStaticMultiple) // Set static points for hole filling
+					&& (distDense>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistStaticMultiple)
+					&& ph->quality > globalSettings.setting_minTraceQualityStatic
+					&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
 					&& host->coarseNum>0)
 				{
 					coarseDistanceMapDense->addIntoDistFinal(u,v);

@@ -228,7 +228,6 @@ private:
     double framesBetweenKFsRest = 0.0;
 
     // opt single point
-	int optimizePoint(PointHessian* point, int minObs, bool flagOOB);
 	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
 	ImmaturePointHessian* convertImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
 	bool optimizePointHandler(ImmaturePointTemporaryHessian* imh, const FRAMEPRECALCLIST precalcList, 
@@ -246,7 +245,6 @@ private:
 	// mainPipelineFunctions
     std::pair<Vec4, bool> trackNewCoarse(FrameHessian* fh, Sophus::SE3d *referenceToFrameHint = 0);
 	void traceNewCoarse(FrameHessian* fh);
-	void activatePoints();
 	void activatePointsMT();
 	void activatePointsOldFirst();
 	void flagPointsForRemoval();

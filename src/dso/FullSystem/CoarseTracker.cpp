@@ -1154,11 +1154,11 @@ void CoarseDistanceMap::makeDistanceMap(
 				numItems++;
 			}
 		} else{
-			for(ImmaturePointHessian* ph : fh->immatureHessians) // for all active immature points in frame
+			for(ImmaturePointHessian* imph : fh->immatureHessians) // for all active immature points in frame
 			{
-				if(ph->status==ImmaturePointHessian::ACTIVE){
+				if(imph->status==ImmaturePointHessian::ACTIVE){
 					// Get transformed position of points
-					Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*ph->currentIdepth;
+					Vec3f ptp = KRKi * Vec3f(imph->u, imph->v, 1) + Kt*imph->currentIdepth;
 					int u = ptp[0] / ptp[2] + 0.5f;
 					int v = ptp[1] / ptp[2] + 0.5f;
 
@@ -1167,6 +1167,19 @@ void CoarseDistanceMap::makeDistanceMap(
 					bfsList1[numItems] = Eigen::Vector2i(u,v);
 					numItems++;
 				}
+			}
+
+			for(ImmaturePoint* im : fh->immaturePointsStatic) // for all static immature points in frame
+			{
+				// Get transformed position of points
+				Vec3f ptp = KRKi * Vec3f(im->u, im->v, 1) + Kt*(im->idepth_min+im->idepth_max)/2.0f;
+				int u = ptp[0] / ptp[2] + 0.5f;
+				int v = ptp[1] / ptp[2] + 0.5f;
+
+				if(!(u > 0 && v > 0 && u < w[1] && v < h[1])) continue;
+				fwdWarpedIDDistFinal[u+w1*v]=0;
+				bfsList1[numItems] = Eigen::Vector2i(u,v);
+				numItems++;
 			}
 		}
 	}

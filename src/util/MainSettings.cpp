@@ -161,6 +161,9 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("setting_minGradHistCutDense", globalSettings.setting_minGradHistCutDense);
     set.registerArg("setting_minTraceQuality", globalSettings.setting_minTraceQuality);
     set.registerArg("setting_minTraceQualityDense", globalSettings.setting_minTraceQualityDense);
+    set.registerArg("setting_minTraceQualityStatic", globalSettings.setting_minTraceQualityStatic);
+    set.registerArg("setting_MinActDistDenseMultiple", globalSettings.setting_MinActDistDenseMultiple);
+    set.registerArg("setting_MinActDistStaticMultiple", globalSettings.setting_MinActDistStaticMultiple);
     set.registerArg("setting_energyOutlierMultiple", globalSettings.setting_energyOutlierMultiple);
 
     // Debug message controller

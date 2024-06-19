@@ -184,6 +184,9 @@ struct GlobalSettings{
     float setting_maxPixSearch = 0.027; // max length of the ep. line segment searched during immature point tracking. relative to image resolution.
     float setting_minTraceQuality = 3;
     float setting_minTraceQualityDense = 8;
+    float setting_minTraceQualityStatic = 1.5;
+    float setting_MinActDistDenseMultiple = 1.5;
+    float setting_MinActDistStaticMultiple = 32;
     float setting_energyOutlierMultiple = 0.01;
     float setting_minTraceLength = 8;
     int setting_minTraceTestRadius = 2;
