@@ -172,8 +172,8 @@ struct GlobalSettings{
     // parameters controlling pixel selection
     float setting_minGradHistCut = 0.6;
     float setting_minGradHistAdd = 0.25;
-    float setting_minGradHistCutDense = 0.8;
-    float setting_minGradHistAddDense = 0.0;
+    float setting_minGradHistCutDense = 0.9;
+    float setting_minGradHistAddDense = 0.025;
     float setting_GradHistCorrect = 0.015625;
     float setting_gradDownweightPerLevel = 0.75;
     bool  setting_selectDirectionDistribution = true;
@@ -185,8 +185,8 @@ struct GlobalSettings{
     float setting_minTraceQuality = 3;
     float setting_minTraceQualityDense = 8;
     float setting_minTraceQualityStatic = 1.5;
-    float setting_MinActDistDenseMultiple = 1.5;
-    float setting_MinActDistStaticMultiple = 32;
+    float setting_MinActDistDense = 8;
+    float setting_MinActDistStatic = 32;
     float setting_energyOutlierMultiple = 0.01;
     float setting_minTraceLength = 8;
     int setting_minTraceTestRadius = 2;

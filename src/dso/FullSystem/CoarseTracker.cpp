@@ -1124,7 +1124,7 @@ void CoarseDistanceMap::makeDistanceMap(
 	int h1 = h[1];
 	int wh1 = w1*h1;
 	for(int i=0;i<wh1;i++)
-		fwdWarpedIDDistFinal[i] = 1000;
+		fwdWarpedIDDistFinal[i] = 1024;
 
 
 	// make coarse tracking templates for latstRef.
@@ -1201,7 +1201,7 @@ void CoarseDistanceMap::growDistBFS(int bfsNum)
 	assert(w[0] != 0);
 	int w1 = w[1], h1 = h[1];
 
-	for(int k=1;k<40;k++) // Only update points 40 pixels away
+	for(int k=1;k<64;k++) // Only update pixels a certain number of pixels away from the point
 	{
 		int bfsNum2 = bfsNum;
 		std::swap<Eigen::Vector2i*>(bfsList1,bfsList2);

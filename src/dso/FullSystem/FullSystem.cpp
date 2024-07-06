@@ -1059,15 +1059,15 @@ void FullSystem::activatePointsMT()
 				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
-				if((dist>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistDenseMultiple) 
-					&& (distDense>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistDenseMultiple) // check if point meets density requirements
+				if((dist>=globalSettings.setting_MinActDistDense) 
+					&& (distDense>=globalSettings.setting_MinActDistDense) // check if point meets density requirements
 					&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
 					&& ph->quality > globalSettings.setting_minTraceQualityDense)
 				{
 					coarseDistanceMapDense->addIntoDistFinal(u,v);
 					toOptimizeDense.push_back(ph); // add point to list of points to be optimized
-				} else if ((dist>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistStaticMultiple) // Set static points for hole filling
-					&& (distDense>=currentMinActDist * ph->my_type * globalSettings.setting_MinActDistStaticMultiple)
+				} else if ((dist>=globalSettings.setting_MinActDistStatic) // Set static points for hole filling
+					&& (distDense>=globalSettings.setting_MinActDistStatic)
 					&& ph->quality > globalSettings.setting_minTraceQualityStatic
 					&& ph->lastTracePixelInterval < globalSettings.setting_minTraceLength
 					&& host->coarseNum>0)
@@ -1166,9 +1166,11 @@ void FullSystem::activatePointsMT()
 	{
 		ImmaturePoint* ph = toSetStatic[k];
 
-		double avg_depth = ph->host->interp(ph->u,ph->v);
+		float avg_depth = ph->host->interp(ph->u,ph->v);
+		float current_im_depth = (ph->idepth_min + ph->idepth_max) / 2.0;
+		float percent_diff = abs((current_im_depth-avg_depth)/avg_depth);
 
-		if(avg_depth>0.000001){
+		if(avg_depth>0.000001 && percent_diff<1.0){
 			ph->idepth_min = avg_depth;
 			ph->idepth_max = avg_depth;
 
