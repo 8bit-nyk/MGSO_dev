@@ -173,26 +173,33 @@ void FullSystem::flagFramesForMarginalization(FrameHessian* newFH)
  */
 PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
 {
-	float fxi = 1 / Hcalib.fxl();
-	float fyi = 1 / Hcalib.fyl();
-	float cxi = -Hcalib.cxl() / Hcalib.fxl();
-	float cyi = -Hcalib.cyl() / Hcalib.fyl();
-
 	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(p->u, p->v, p->idepth, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+	Eigen::Vector3d worldPoint = convert_uv_xyz(p->u, p->v, p->idepth, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
+								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(), 
+								firstPose.inverse() * camToWorld);
 
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];
 
 	if(p->colourValid){
-		tmp_point_output.r = p->colour3[0][0];
-		tmp_point_output.g = p->colour3[0][1];
-		tmp_point_output.b = p->colour3[0][2];
+		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpR = (p->colour3[i][0]+i*tmpR)/(i+1);
+			tmpG = (p->colour3[i][1]+i*tmpG)/(i+1);
+			tmpB = (p->colour3[i][2]+i*tmpB)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpR);
+		tmp_point_output.g = static_cast<unsigned char>(tmpG);
+		tmp_point_output.b = static_cast<unsigned char>(tmpB);
 	} else{
-		tmp_point_output.r = p->color[0];
-		tmp_point_output.g = p->color[0];
-		tmp_point_output.b = p->color[0];
+		float tmpI = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpI = (p->color[i]+i*tmpI)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpI);
+		tmp_point_output.g = static_cast<unsigned char>(tmpI);
+		tmp_point_output.b = static_cast<unsigned char>(tmpI);
 	}
 
 	return tmp_point_output;
@@ -207,28 +214,34 @@ PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
  */
 PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
 {
-	float fxi = 1 / Hcalib.fxl();
-	float fyi = 1 / Hcalib.fyl();
-	float cxi = -Hcalib.cxl() / Hcalib.fxl();
-	float cyi = -Hcalib.cyl() / Hcalib.fyl();
-
 	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, im->currentIdepth, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, im->currentIdepth, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
+								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(),  
+								firstPose.inverse() * camToWorld);
 
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];
 
 	if(im->colourValid){
-		tmp_point_output.r = im->colour3[0][0];
-		tmp_point_output.g = im->colour3[0][1];
-		tmp_point_output.b = im->colour3[0][2];
+		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpR = (im->colour3[i][0]+i*tmpR)/(i+1);
+			tmpG = (im->colour3[i][1]+i*tmpG)/(i+1);
+			tmpB = (im->colour3[i][2]+i*tmpB)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpR);
+		tmp_point_output.g = static_cast<unsigned char>(tmpG);
+		tmp_point_output.b = static_cast<unsigned char>(tmpB);
 	} else{
-		tmp_point_output.r = im->color[0];
-		tmp_point_output.g = im->color[0];
-		tmp_point_output.b = im->color[0];
+		float tmpI = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpI = (im->color[i]+i*tmpI)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpI);
+		tmp_point_output.g = static_cast<unsigned char>(tmpI);
+		tmp_point_output.b = static_cast<unsigned char>(tmpI);
 	}
-
 	return tmp_point_output;
 }
 
@@ -241,28 +254,34 @@ PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
  */
 PC_output FullSystem::createPCOutputIMStatic(ImmaturePoint* im, SE3 camToWorld)
 {
-	float fxi = 1 / Hcalib.fxl();
-	float fyi = 1 / Hcalib.fyl();
-	float cxi = -Hcalib.cxl() / Hcalib.fxl();
-	float cyi = -Hcalib.cyl() / Hcalib.fyl();
-
 	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, (im->idepth_min+im->idepth_max)/2.0f, fxi, fyi, cxi, cyi, firstPose.inverse() * camToWorld);
+	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, (im->idepth_min+im->idepth_max)/2.0f, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
+								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(),
+								firstPose.inverse() * camToWorld);
 
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];
 
 	if(im->colourValid){
-		tmp_point_output.r = im->colour3[0][0];
-		tmp_point_output.g = im->colour3[0][1];
-		tmp_point_output.b = im->colour3[0][2];
+		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpR = (im->colour3[i][0]+i*tmpR)/(i+1);
+			tmpG = (im->colour3[i][1]+i*tmpG)/(i+1);
+			tmpB = (im->colour3[i][2]+i*tmpB)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpR);
+		tmp_point_output.g = static_cast<unsigned char>(tmpG);
+		tmp_point_output.b = static_cast<unsigned char>(tmpB);
 	} else{
-		tmp_point_output.r = im->color[0];
-		tmp_point_output.g = im->color[0];
-		tmp_point_output.b = im->color[0];
+		float tmpI = 0.0f;
+		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+			tmpI = (im->color[i]+i*tmpI)/(i+1);
+		}
+		tmp_point_output.r = static_cast<unsigned char>(tmpI);
+		tmp_point_output.g = static_cast<unsigned char>(tmpI);
+		tmp_point_output.b = static_cast<unsigned char>(tmpI);
 	}
-
 	return tmp_point_output;
 }
 

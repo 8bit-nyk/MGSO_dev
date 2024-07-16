@@ -415,4 +415,14 @@ inline Vec3b makeRedGreen3B(float val)	// 0 = red, 1=green, 0.5=yellow.
 
 }
 
+inline Eigen::Vector3d convert_uv_xyz(float u, float v, float idepth, float fxi, float fyi, float cxi, float cyi, SE3 camToWorld)
+{
+	float x = (u * fxi + cxi) / idepth;
+	float y = (v * fyi + cyi) / idepth;
+	float z = (1 + 2 * fxi) / idepth;
+
+	Eigen::Vector4d camPoint(x, y, z, 1.f);
+	return camToWorld.matrix3x4() * camPoint;
+}
+
 }
