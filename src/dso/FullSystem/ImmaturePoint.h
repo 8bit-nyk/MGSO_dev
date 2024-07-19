@@ -52,7 +52,7 @@ enum ImmaturePointStatus {
 	IPS_UNINITIALIZED=6};			// Not even traced once
 
 
-class ImmaturePoint
+class ImmaturePoint : public Point
 {
 public:
 	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
@@ -60,18 +60,10 @@ public:
 	int wG0;
 	int hG0;
 
-	// static values
-	float color[MAX_RES_PER_POINT];
-	float weights[MAX_RES_PER_POINT];
-
-	Eigen::Vector3f colour3[MAX_RES_PER_POINT];
-	bool colourValid;
-
 	Mat22f gradH;
 	Vec2f gradH_ev;
 	Mat22f gradH_eig;
 	float energyTH;
-	float u,v;
 	FrameHessian* host;
 	int idxInImmaturePoints;
 
@@ -92,6 +84,13 @@ public:
 
 	float idepth_GT;
 
+	Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) override
+	{
+		Eigen::Vector3d worldPoint = convert_uv_xyz(u, v, (idepth_min+idepth_max)/2.0f,
+								fxi, fyi, cxi, cyi, camToWorld);
+
+		return worldPoint;
+	}
 private:
 	GlobalSettings& globalSettings;
 
@@ -139,23 +138,13 @@ public:
 	inline ~ImmaturePointTemporaryHessian() {release();}
 };
 
-class ImmaturePointHessian: public ImmaturePointTemporaryHessian {
+class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 	public:
 		enum imStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
 		bool status;
 
 		int wG0;
 		int hG0;
-
-		float color[MAX_RES_PER_POINT];
-		float weights[MAX_RES_PER_POINT];
-
-		Eigen::Vector3f colour3[MAX_RES_PER_POINT];
-		bool colourValid;
-		
-
-		int u;
-		int v;
 
 		float maxRelBaseline;
 
@@ -219,6 +208,14 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian {
 		{
 			return (int)residuals.size() >= setting_minGoodActiveResForMarg
 						&& numGoodRes >= setting_minGoodResForMarg;
+		}
+
+		Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) override
+		{
+			Eigen::Vector3d worldPoint = convert_uv_xyz(u, v, currentIdepth,
+									fxi, fyi, cxi, cyi, camToWorld);
+
+			return worldPoint;
 		}
 };
 

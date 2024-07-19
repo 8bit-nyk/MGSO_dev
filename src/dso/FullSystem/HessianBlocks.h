@@ -485,8 +485,44 @@ struct CalibHessian
 	}
 };
 
+struct Point
+{
+	public: 
+		float color[MAX_RES_PER_POINT];			// colors in host frame
+		float weights[MAX_RES_PER_POINT];		// host-weights for respective residuals.
+
+		Eigen::Vector3f colour3[MAX_RES_PER_POINT];
+		bool colourValid;
+
+		float u,v;
+
+		inline Eigen::Vector3f getColourRGB()
+		{
+			Eigen::Vector3f outColour = Eigen::Vector3f::Zero();
+			if(colourValid){
+				float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+					tmpR = (colour3[i][0]+i*tmpR)/(i+1);
+					tmpG = (colour3[i][1]+i*tmpG)/(i+1);
+					tmpB = (colour3[i][2]+i*tmpB)/(i+1);
+				}
+				outColour[0] = tmpR; outColour[1] = tmpG; outColour[2] = tmpB;
+			} else{
+				float tmpI = 0.0f;
+				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+					tmpI = (color[i]+i*tmpI)/(i+1);
+				}
+				outColour[0] = tmpI; outColour[1] = tmpI; outColour[2] = tmpI;
+			}
+
+			return outColour;
+		}
+
+		virtual Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) = 0;
+};
+
 // Hessian component associated with one point.
-struct PointHessian
+struct PointHessian : public Point
 {
 	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 
@@ -497,14 +533,6 @@ struct PointHessian
 	unsigned long point_id;
 	EFPoint* efPoint;
 
-	// static values
-	float color[MAX_RES_PER_POINT];			// colors in host frame
-	float weights[MAX_RES_PER_POINT];		// host-weights for respective residuals.
-
-	Eigen::Vector3f colour3[MAX_RES_PER_POINT];
-	bool colourValid;
-
-	float u,v;
 	int idx;
 	float energyTH;
 	FrameHessian* host;
@@ -593,6 +621,14 @@ struct PointHessian
 	{
 		return (int)residuals.size() >= globalSettings.setting_minGoodActiveResForMarg
                     && numGoodResiduals >= globalSettings.setting_minGoodResForMarg;
+	}
+
+	Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) override
+	{
+		Eigen::Vector3d worldPoint = convert_uv_xyz(u, v, idepth, 
+								fxi, fyi, cxi, cyi, camToWorld);
+
+		return worldPoint;
 	}
 };
 

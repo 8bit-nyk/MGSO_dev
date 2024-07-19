@@ -171,117 +171,22 @@ void FullSystem::flagFramesForMarginalization(FrameHessian* newFH)
  * @param camToWorld 
  * @return PC_output 
  */
-PC_output FullSystem::createPCOutput(PointHessian* p, SE3 camToWorld)
+PC_output FullSystem::createPCOutput(Point* p, SE3 camToWorld)
 {
 	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(p->u, p->v, p->idepth, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
+
+	Eigen::Vector3d worldPoint = p->getWorldPosition(1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
 								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(), 
 								firstPose.inverse() * camToWorld);
-
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];
 
-	if(p->colourValid){
-		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpR = (p->colour3[i][0]+i*tmpR)/(i+1);
-			tmpG = (p->colour3[i][1]+i*tmpG)/(i+1);
-			tmpB = (p->colour3[i][2]+i*tmpB)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpR);
-		tmp_point_output.g = static_cast<unsigned char>(tmpG);
-		tmp_point_output.b = static_cast<unsigned char>(tmpB);
-	} else{
-		float tmpI = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpI = (p->color[i]+i*tmpI)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpI);
-		tmp_point_output.g = static_cast<unsigned char>(tmpI);
-		tmp_point_output.b = static_cast<unsigned char>(tmpI);
-	}
+	Eigen::Vector3f color = p->getColourRGB();
+	tmp_point_output.r = static_cast<unsigned char>(color[0]);
+	tmp_point_output.g = static_cast<unsigned char>(color[1]);
+	tmp_point_output.b = static_cast<unsigned char>(color[2]);
 
-	return tmp_point_output;
-}
-
-/**
- * @brief Create PC output for ImmaturePointHessian
- * 
- * @param p 
- * @param camToWorld 
- * @return PC_output 
- */
-PC_output FullSystem::createPCOutputIM(ImmaturePointHessian* im, SE3 camToWorld)
-{
-	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, im->currentIdepth, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
-								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(),  
-								firstPose.inverse() * camToWorld);
-
-	tmp_point_output.x = worldPoint[0];
-	tmp_point_output.y = worldPoint[1];
-	tmp_point_output.z = worldPoint[2];
-
-	if(im->colourValid){
-		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpR = (im->colour3[i][0]+i*tmpR)/(i+1);
-			tmpG = (im->colour3[i][1]+i*tmpG)/(i+1);
-			tmpB = (im->colour3[i][2]+i*tmpB)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpR);
-		tmp_point_output.g = static_cast<unsigned char>(tmpG);
-		tmp_point_output.b = static_cast<unsigned char>(tmpB);
-	} else{
-		float tmpI = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpI = (im->color[i]+i*tmpI)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpI);
-		tmp_point_output.g = static_cast<unsigned char>(tmpI);
-		tmp_point_output.b = static_cast<unsigned char>(tmpI);
-	}
-	return tmp_point_output;
-}
-
-/**
- * @brief Create PC output for ImmaturePoints
- * 
- * @param p 
- * @param camToWorld 
- * @return PC_output 
- */
-PC_output FullSystem::createPCOutputIMStatic(ImmaturePoint* im, SE3 camToWorld)
-{
-	PC_output tmp_point_output;
-	Eigen::Vector3d worldPoint = convert_uv_xyz(im->u, im->v, (im->idepth_min+im->idepth_max)/2.0f, 1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
-								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(),
-								firstPose.inverse() * camToWorld);
-
-	tmp_point_output.x = worldPoint[0];
-	tmp_point_output.y = worldPoint[1];
-	tmp_point_output.z = worldPoint[2];
-
-	if(im->colourValid){
-		float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpR = (im->colour3[i][0]+i*tmpR)/(i+1);
-			tmpG = (im->colour3[i][1]+i*tmpG)/(i+1);
-			tmpB = (im->colour3[i][2]+i*tmpB)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpR);
-		tmp_point_output.g = static_cast<unsigned char>(tmpG);
-		tmp_point_output.b = static_cast<unsigned char>(tmpB);
-	} else{
-		float tmpI = 0.0f;
-		for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-			tmpI = (im->color[i]+i*tmpI)/(i+1);
-		}
-		tmp_point_output.r = static_cast<unsigned char>(tmpI);
-		tmp_point_output.g = static_cast<unsigned char>(tmpI);
-		tmp_point_output.b = static_cast<unsigned char>(tmpI);
-	}
 	return tmp_point_output;
 }
 
@@ -374,12 +279,12 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 			}
 		}
 
-		for(ImmaturePointHessian* im : frame->immatureHessiansMarginalized){	
-			allDensePointsHistory.push_back(createPCOutputIM(im,frame->shell->camToWorld));
+		for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
+			allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
 		}
 
 		for(ImmaturePoint* im : frame->immaturePointsStatic){	
-			allDensePointsHistory.push_back(createPCOutputIMStatic(im,frame->shell->camToWorld));
+			allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
 		}
 	}
 
@@ -422,8 +327,12 @@ void FullSystem::cleanFrame(FrameHessian* frame)
 			}
 		}
 
-		for(ImmaturePointHessian* im : frame->immatureHessiansMarginalized){	
-			allDensePointsHistory.push_back(createPCOutputIM(im,frame->shell->camToWorld));
+		for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
+			allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
+		}
+
+		for(ImmaturePoint* im : frame->immaturePointsStatic){	
+			allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
 		}
 	}
 }
