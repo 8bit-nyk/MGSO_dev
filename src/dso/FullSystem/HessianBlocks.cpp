@@ -244,6 +244,40 @@ void FrameHessian::makeImages(float* color, CalibHessian* HCalib)
 	}
 }
 
+/**
+ * @brief For 3DGS
+ * 
+ * @param pixelsUndist 
+ * @param pointsLocal 
+ */
+void FrameHessian::GetKeypointInfo(
+    std::vector<float> &pixelsUndist,
+    std::vector<float> &pointsLocal,
+	CalibHessian* HCalib,
+	const Sophus::SE3d& firstPose)
+{
+	unsigned int N = pointHessiansMarginalized.size();
+
+    pixelsUndist.clear();
+    pixelsUndist.reserve(N * 2);
+    pointsLocal.clear();
+    pointsLocal.reserve(N * 3);
+
+    for(int i = 0; i < N; ++i)
+    {
+        pixelsUndist.push_back(pointHessiansMarginalized[i]->u);
+        pixelsUndist.push_back(pointHessiansMarginalized[i]->v);
+
+		Eigen::Vector3d pt = pointHessiansMarginalized[i]->getWorldPosition(1 / HCalib->fxl(), 1 / HCalib->fyl(), 
+								-HCalib->cxl() / HCalib->fxl(), -HCalib->cyl() / HCalib->fyl(), 
+								firstPose * shell->camToWorld);
+
+		pointsLocal.push_back(pt[0]);
+		pointsLocal.push_back(pt[1]);
+		pointsLocal.push_back(pt[2]);
+    }
+}
+
 void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 {
 	colourValid = true;

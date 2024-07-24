@@ -69,20 +69,38 @@ namespace GS
             mvAssociatedKeyFrames.reserve(nKFs);
         }
 
-        void addKeyFrame(dso::FrameHessian* pKF, bool isLoopClosureKF = false)
+        void addKeyFrame(dso::FrameHessian* pKF, Sophus::SE3d firstFrame)
         {
             std::unique_lock<std::mutex> lock(mMutexKeyFrames);
+            std::vector<float> pixels;
+            std::vector<float> pointsLocal;
+            pKF->GetKeypointInfo(pixels, pointsLocal, Hcalib, firstFrame);
+
             mvAssociatedKeyFrames.emplace_back(
                 std::make_tuple(
                     pKF->frameID,
-                    0
+                    0,
+                    pKF->shell->camToWorld.inverse(),
+                    pKF->dI_c,
+                    false,
+                    nullptr,
+                    pixels,
+                    pointsLocal,
+                    pKF->shell->image_name
                     )
                     );
         }
 
         std::vector<std::tuple<
             unsigned long,
-            unsigned long
+            unsigned long,
+            Sophus::SE3d,
+            Eigen::Vector3f*,
+            bool,
+            Eigen::Vector3f*,
+            std::vector<float>,
+            std::vector<float>,
+            std::string
             >>&
         associatedKeyFrames() { return mvAssociatedKeyFrames; }
 
@@ -127,7 +145,14 @@ namespace GS
 
         std::vector<std::tuple<
             unsigned long /*Id*/,
-            unsigned long/*CameraId*/
+            unsigned long/*CameraId*/,
+            Sophus::SE3d/*pose*/,
+            Eigen::Vector3f* /*image*/,
+            bool/*isLoopClosure*/,
+            Eigen::Vector3f* /*auxiliaryImage*/,
+            std::vector<float>/*keypoints pixel*/,
+            std::vector<float>/*keypoints local 3D*/,
+            std::string/*main image file name*/
             >> mvAssociatedKeyFrames;
 
         // Mutex

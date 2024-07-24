@@ -489,7 +489,6 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		(hostToFrame_Kt[1] - hostToFrame_Kt[2]*(bestV+errorInPixel*dy));
 	if(idepth_min > idepth_max) std::swap<float>(idepth_min, idepth_max);
 
-
 	if(!std::isfinite(idepth_min) || !std::isfinite(idepth_max) || (idepth_max<0))
 	{
 		if(!setting_debugout_runquiet && !globalSettings.no_Immature_debugMessage)
@@ -499,6 +498,9 @@ ImmaturePointStatus ImmaturePoint::traceOn(FrameHessian* frame,const Mat33f &hos
 		lastTraceUV = Vec2f(-1,-1);
 		return lastTraceStatus = ImmaturePointStatus::IPS_OUTLIER;
 	}
+
+	num_idepth++;
+	avg_idepth = avg_idepth*(num_idepth-1)/num_idepth + (idepth_max+idepth_min)/(2*num_idepth);
 
 	lastTracePixelInterval=2*errorInPixel;
 

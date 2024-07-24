@@ -323,6 +323,9 @@ struct FrameHessian
     void makeImages(float* color, CalibHessian* HCalib);
 	void makeColourImages(float* r, float* g ,float* b);
 
+	void GetKeypointInfo(std::vector<float> &pixelsUndist, std::vector<float> &pointsLocal,
+								CalibHessian* HCalib, const Sophus::SE3d& firstPose);
+
 	inline Vec10 getPrior()
 	{
 		Vec10 p =  Vec10::Zero();
@@ -625,7 +628,7 @@ struct PointHessian : public Point
 
 	Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) override
 	{
-		Eigen::Vector3d worldPoint = convert_uv_xyz(u, v, idepth, 
+		Eigen::Vector3d worldPoint = convert_uv_xyz(u, v, idepth_scaled, 
 								fxi, fyi, cxi, cyi, camToWorld);
 
 		return worldPoint;

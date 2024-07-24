@@ -73,6 +73,8 @@ public:
 
 	float idepth_min;
 	float idepth_max;
+	static float avg_idepth;
+	static unsigned int num_idepth;
 	ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_);
 	~ImmaturePoint();
 

@@ -275,7 +275,8 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 	if (globalSettings.setting_outputPC){
 		for(PointHessian* p : frame->pointHessiansMarginalized){
 			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
-				allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+				if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
+					allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
 			}
 		}
 
@@ -323,7 +324,8 @@ void FullSystem::cleanFrame(FrameHessian* frame)
 	if (globalSettings.setting_outputPC){
 		for(PointHessian* p : frame->pointHessiansMarginalized){
 			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
-				allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+				if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
+					allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
 			}
 		}
 
