@@ -273,19 +273,21 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 
 	// Final output point cloud
 	if (globalSettings.setting_outputPC){
-		for(PointHessian* p : frame->pointHessiansMarginalized){
-			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
-				if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
-					allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+		if(frame->frameID > 1){
+			for(PointHessian* p : frame->pointHessiansMarginalized){
+				if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
+					if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
+						allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+				}
 			}
-		}
 
-		for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
-			allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
-		}
+			for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
+				allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
+			}
 
-		for(ImmaturePoint* im : frame->immaturePointsStatic){	
-			allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
+			for(ImmaturePoint* im : frame->immaturePointsStatic){	
+				allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
+			}
 		}
 	}
 
