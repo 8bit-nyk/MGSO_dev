@@ -1217,7 +1217,11 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 	fh->ab_exposure = image->exposure_time;
 	fh->makeImages(image->image, &Hcalib); // Image derivative and gradient is also calculated
 	if(image->useColour){
+		fh->colourValid = true;
 		fh->makeColourImages(image->r_image, image->g_image, image->b_image);
+	} else {
+		fh->colourValid = false;
+		fh->makeColourImages(image->image, image->image, image->image);
 	}
 
     measureInit.end();
@@ -1940,14 +1944,14 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 	// =========================== add new Immature points & new residuals =========================
 	makeNewTraces(fh, 0);
 
-    dmvio::TimeMeasurement timeMeasurementPublish("publishInMakeKeyframe");
-    for(IOWrap::Output3DWrapper* ow : outputWrapper)
-    {
-        ow->publishGraph(ef->connectivityMap);
-        ow->publishKeyframes(frameHessians, false, &Hcalib);
-    }
-    timeMeasurementPublish.end();
-
+	// =========================== Update GUI =========================
+	dmvio::TimeMeasurement timeMeasurementPublish("publishInMakeKeyframe");
+	for(IOWrap::Output3DWrapper* ow : outputWrapper)
+	{
+		ow->publishGraph(ef->connectivityMap);
+		ow->publishKeyframes(frameHessians, false, &Hcalib);
+	}
+	timeMeasurementPublish.end();
 
     // =========================== Marginalize Frames =========================
     dmvio::TimeMeasurement timeMeasurementMargFrames("marginalizeFrames");

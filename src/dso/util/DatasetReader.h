@@ -687,7 +687,9 @@ private:
 				ret2 = undistort->undistort<unsigned char>(
 						minimg,
 						(exposures.size() == 0 ? 1.0f : exposures[id]),
-						(timestamps.size() == 0 ? 0.0 : timestamps[id]));
+						(timestamps.size() == 0 ? 0.0 : timestamps[id]),
+						1, false);
+
 				delete minimg;
 			}
         }

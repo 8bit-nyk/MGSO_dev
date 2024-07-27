@@ -103,6 +103,8 @@ void KeyFrameDisplay::setFromPose(const Sophus::SE3d& pose, CalibHessian *HCalib
 
 void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 {
+	if (fh->frameID<=2) return; // First few frame is usually poor quality, so skip it
+
 	setFromF(fh->shell, HCalib);
 
 	// add all traces, inlier and outlier points.

@@ -280,17 +280,16 @@ void FrameHessian::GetKeypointInfo(
 
 void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 {
-	colourValid = true;
-	dI_c = new Eigen::Vector3f[wG[0]*hG[0]];
-	std::fill(dI_c, dI_c+wG[0]*hG[0], Eigen::Vector3f(0,0,0));
+	cv::Mat mat_r = cv::Mat(hG[0], wG[0], CV_32F, r);
+	cv::Mat mat_g = cv::Mat(hG[0], wG[0], CV_32F, g);
+	cv::Mat mat_b = cv::Mat(hG[0], wG[0], CV_32F, b);
 
-	int w=wG[0];
-	int h=hG[0];
-	for(int i=0;i<w*h;i++){
-		dI_c[i][0] = r[i];
-		dI_c[i][1] = g[i];
-		dI_c[i][2] = b[i];
-	}
+	std::vector<cv::Mat> arrays_to_merge;
+	arrays_to_merge.push_back(mat_r);
+    arrays_to_merge.push_back(mat_g);
+    arrays_to_merge.push_back(mat_b);
+
+	cv::merge(arrays_to_merge, dI_c);
 }
 
 /**

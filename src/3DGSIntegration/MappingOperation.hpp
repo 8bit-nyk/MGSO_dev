@@ -83,7 +83,7 @@ namespace GS
                     pKF->shell->camToWorld.inverse(),
                     pKF->dI_c,
                     false,
-                    nullptr,
+                    pKF->dI_c,
                     pixels,
                     pointsLocal,
                     pKF->shell->image_name
@@ -95,9 +95,9 @@ namespace GS
             unsigned long,
             unsigned long,
             Sophus::SE3d,
-            Eigen::Vector3f*,
+            cv::Mat,
             bool,
-            Eigen::Vector3f*,
+            cv::Mat,
             std::vector<float>,
             std::vector<float>,
             std::string
@@ -147,9 +147,9 @@ namespace GS
             unsigned long /*Id*/,
             unsigned long/*CameraId*/,
             Sophus::SE3d/*pose*/,
-            Eigen::Vector3f* /*image*/,
+            cv::Mat /*image*/,
             bool/*isLoopClosure*/,
-            Eigen::Vector3f* /*auxiliaryImage*/,
+            cv::Mat/*auxiliaryImage*/,
             std::vector<float>/*keypoints pixel*/,
             std::vector<float>/*keypoints local 3D*/,
             std::string/*main image file name*/

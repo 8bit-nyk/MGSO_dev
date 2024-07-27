@@ -70,8 +70,10 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_
 		if(colourValid){
 			int u_int = static_cast<int>(u);
 			int v_int = static_cast<int>(v);
-			Vec3f ptc_3 = host->dI_c[u_int+dx+(v_int+dy)*wG0];
-			colour3[idx] = ptc_3;
+			cv::Vec3f tmpC = host->dI_c.at<cv::Vec3f>(v_int,u_int);
+			colour3[idx][0]	= tmpC[0];
+			colour3[idx][1]	= tmpC[1];
+			colour3[idx][2]	= tmpC[2];
 		}
 
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}

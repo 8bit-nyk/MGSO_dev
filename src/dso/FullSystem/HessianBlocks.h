@@ -37,6 +37,7 @@
 #include "FullSystem/Residuals.h"
 #include "util/ImageAndExposure.h"
 
+#include <opencv2/core.hpp>
 #include "libInterpolate/Interpolators/_2D/LinearDelaunayTriangleInterpolator.hpp"
 
 #include <iterator>
@@ -126,7 +127,7 @@ struct FrameHessian
 
 	Eigen::Vector3f* dI;				 	// trace, fine tracking. Used for direction select (not for gradient histograms etc.)
 	
-	Eigen::Vector3f* dI_c;
+	cv::Mat dI_c;
 	bool colourValid;
 
 	Eigen::Vector3f* dIp[PYR_LEVELS];	 	// coarse tracking / coarse initializer. NAN in [0] only.
@@ -259,8 +260,6 @@ struct FrameHessian
 			delete[] dIp[i];
 			delete[]  absSquaredGrad[i];
 		}
-		if(colourValid)
-			delete[] dI_c;
 
 		if(debugImage != 0) delete debugImage;
 	};
