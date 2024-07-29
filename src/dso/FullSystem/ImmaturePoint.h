@@ -75,7 +75,7 @@ public:
 	float idepth_max;
 	static float avg_idepth;
 	static unsigned int num_idepth;
-	ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_);
+	ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_);
 	~ImmaturePoint();
 
 	ImmaturePointStatus traceOn(FrameHessian* frame, const Mat33f &hostToFrame_KRKi, const Vec3f &hostToFrame_Kt, const Vec2f &hostToFrame_affine, CalibHessian* HCalib, bool debugPrint=false);
@@ -95,6 +95,7 @@ public:
 	}
 private:
 	GlobalSettings& globalSettings;
+	Global_Calib& globalCalib;
 
 };
 

@@ -35,22 +35,24 @@ namespace dso
 {
 
 /**
- * @brief Construct a new immature point object
+ * @brief Construct a new Immature Point:: Immature Point object
  * 
  * @param u_ 		x position of point
  * @param v_ 		y position of point
+ * @param globalCalib_ 
  * @param host_ 	Frame containing point
  * @param type 		Pyramid level point is detected in
  * @param HCalib 
+ * @param globalSettings_ 
  */
-ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
-: globalSettings(globalSettings_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
+ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
+: globalSettings(globalSettings_), globalCalib(globalCalib_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
 {
 	u = u_;
 	v = v_;
 
-	wG0 = ww;
-	hG0 = hh;
+	wG0 = globalCalib.wG[0];
+	hG0 = globalCalib.hG[0];
 
 	gradH.setZero();
 
@@ -71,9 +73,7 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, int ww, int hh, FrameHessian* host_
 			int u_int = static_cast<int>(u);
 			int v_int = static_cast<int>(v);
 			cv::Vec3f tmpC = host->dI_c.at<cv::Vec3f>(v_int,u_int);
-			colour3[idx][0]	= tmpC[0];
-			colour3[idx][1]	= tmpC[1];
-			colour3[idx][2]	= tmpC[2];
+			colour3[idx][0]	= tmpC[0]; colour3[idx][1]	= tmpC[1]; colour3[idx][2]	= tmpC[2];
 		}
 
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}

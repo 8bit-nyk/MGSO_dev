@@ -85,12 +85,12 @@ boost::mutex FrameShell::shellPoseMutex{};
  * @param imuSettings 
  */
 FullSystem::FullSystem(bool linearizeOperationPassed, 
-						const dso::Global_Calib& globalCalib,
+						dso::Global_Calib& globalCalib_,
 						const dmvio::IMUCalibration& imuCalibration,
                        dmvio::IMUSettings& imuSettings,
 					   GlobalSettings& globalSettings_)
     : globalSettings(globalSettings_), linearizeOperation(linearizeOperationPassed), 
-	Hcalib(globalCalib),
+	Hcalib(globalCalib_), globalCalib(globalCalib_), 
 	imuIntegration(&Hcalib, imuCalibration, imuSettings, linearizeOperation),
     secondKeyframeDone(false), gravityInit(imuSettings.numMeasurementsGravityInit, imuCalibration),
     shellPoseMutex(FrameShell::shellPoseMutex)
@@ -157,20 +157,17 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 
 	assert(retstat!=293847);
 
-	std::copy(std::begin(globalCalib.wG), std::end(globalCalib.wG), std::begin(wG));
-	std::copy(std::begin(globalCalib.hG), std::end(globalCalib.hG), std::begin(hG));
+	selectionMap = new float[globalCalib.wG[0]*globalCalib.hG[0]];
+	selectionMapDense = new float[globalCalib.wG[0]*globalCalib.hG[0]];
 
-	selectionMap = new float[wG[0]*hG[0]];
-	selectionMapDense = new float[wG[0]*hG[0]];
-
-	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (wG[0], hG[0], globalSettings_.pyrLevelsUsed);
-	coarseDistanceMapDense = std::make_unique<CoarseDistanceMap> (wG[0], hG[0], globalSettings_.pyrLevelsUsed);
-	coarseTracker = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
-	coarseTracker_forNewKF = new CoarseTracker(wG[0], hG[0], imuIntegration, globalSettings_);
-	coarseInitializer = std::make_unique<CoarseInitializer> (wG[0], hG[0], globalSettings_);
-	pixelSelector = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
+	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings_.pyrLevelsUsed);
+	coarseDistanceMapDense = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings_.pyrLevelsUsed);
+	coarseTracker = new CoarseTracker(globalCalib, imuIntegration, globalSettings_);
+	coarseTracker_forNewKF = new CoarseTracker(globalCalib, imuIntegration, globalSettings_);
+	coarseInitializer = std::make_unique<CoarseInitializer> (globalCalib, globalSettings_);
+	pixelSelector = std::make_unique<PixelSelector> (globalCalib, 
 	globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, globalSettings_);
-	pixelSelectorDense = std::make_unique<PixelSelector> (wG[0], hG[0], wG[1], wG[2], 
+	pixelSelectorDense = std::make_unique<PixelSelector> (globalCalib, 
 	globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, globalSettings_);
 
 	statistics_lastNumOptIts=0;
@@ -786,10 +783,10 @@ void FullSystem::activatePointsMT()
 			int u = ptp[0] / ptp[2] + 0.5f;
 			int v = ptp[1] / ptp[2] + 0.5f;
 
-			if((u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
+			if((u > 0 && v > 0 && u < globalCalib.wG[1] && v < globalCalib.hG[1])) // delete point if it is out of bounds
 			{
 				// Find distance to closest point
-				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
+				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+globalCalib.wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
 				if(dist>=currentMinActDist * ph->my_type) // check if point meets density requirements
 				{
@@ -857,11 +854,11 @@ void FullSystem::activatePointsMT()
 			int u = ptp[0] / ptp[2] + 0.5f;
 			int v = ptp[1] / ptp[2] + 0.5f;
 
-			if((u > 0 && v > 0 && u < wG[1] && v < hG[1])) // delete point if it is out of bounds
+			if((u > 0 && v > 0 && u < globalCalib.wG[1] && v < globalCalib.hG[1])) // delete point if it is out of bounds
 			{
 				// Find distance to closest point
-				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
-				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
+				float dist = coarseDistanceMap->fwdWarpedIDDistFinal[u+globalCalib.wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
+				float distDense = coarseDistanceMapDense->fwdWarpedIDDistFinal[u+globalCalib.wG[1]*v] + (ptp[0]-floorf((float)(ptp[0])));
 
 				if((dist>=globalSettings.setting_MinActDistDense) 
 					&& (distDense>=globalSettings.setting_MinActDistDense) // check if point meets density requirements
@@ -1201,7 +1198,7 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 	dmvio::TimeMeasurement measureInit("initObjectsAndMakeImage");
 	// =========================== Add new frame into allFrameHistory =========================
 	// Initialize variables
-	FrameHessian* fh = new FrameHessian(wG, hG, globalSettings);
+	FrameHessian* fh = new FrameHessian(globalCalib, globalSettings);
 	FrameShell* shell = new FrameShell();
 	shell->camToWorld = SE3();
 	shell->aff_g2l = AffLight(0,0);
@@ -1408,9 +1405,9 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 			// 5. If max time between keyframes is surpassed.
 			// 6. The IMU system needs a keyframe.
 			needToMakeKF = (allFrameHistory.size()== 1 ||
-					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightT *  sqrtf((double)tres[1]) / (wG[0]+hG[0]) + 			// Translation flow
-					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightR *  sqrtf((double)tres[2]) / (wG[0]+hG[0]) + 			// Rotation flow
-					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightRT * sqrtf((double)tres[3]) / (wG[0]+hG[0]) + 			// Overal flow
+					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightT *  sqrtf((double)tres[1]) / (globalCalib.wG[0]+globalCalib.hG[0]) + 			// Translation flow
+					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightR *  sqrtf((double)tres[2]) / (globalCalib.wG[0]+globalCalib.hG[0]) + 			// Rotation flow
+					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxShiftWeightRT * sqrtf((double)tres[3]) / (globalCalib.wG[0]+globalCalib.hG[0]) + 			// Overal flow
 					globalSettings.setting_kfGlobalWeight*globalSettings.setting_maxAffineWeight * fabs(logf((float)refToFh[0])) > 1 || 				// Exposure changes
 					2*coarseTracker->firstCoarseRMSE < tres[0] ||														// Residual value
                     (globalSettings.setting_maxTimeBetweenKeyframes > 0 && timeSinceLastKeyframe > globalSettings.setting_maxTimeBetweenKeyframes) || // Time between keyframes
@@ -1555,7 +1552,7 @@ void FullSystem::deliverTrackedFrame(FrameHessian* fh, bool needKF)
 #ifdef GRAPHICAL_DEBUG
 		if(globalSettings.setting_goStepByStep && lastRefStopID != coarseTracker->refFrameID)
 		{
-			MinimalImageF3 img(wG[0], hG[0], fh->dI);
+			MinimalImageF3 img(globalCalib.wG[0], globalCalib.hG[0], fh->dI);
 			if (!globalSettings.setting_disableAllDisplay){
 				IOWrap::displayImage("frameToTrack", &img);
 				while(true)
@@ -1814,7 +1811,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 		if(fh1 == fh) continue;
 		for(PointHessian* ph : fh1->pointHessians)
 		{
-			PointFrameResidual* r = new PointFrameResidual(wG[0], hG[0], ph, fh1, fh, std::addressof(globalSettings));
+			PointFrameResidual* r = new PointFrameResidual(std::addressof(globalCalib), ph, fh1, fh, std::addressof(globalSettings));
 			r->setState(ResState::IN);
 			ph->residuals.push_back(r);
 			ef->insertResidual(r);
@@ -2003,9 +2000,9 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 	// imu!: Start BA with first frame
 	baIntegration->addFirstBAFrame(firstFrame->shell->id);
 
-	firstFrame->pointHessians.reserve(wG[0]*hG[0]*0.2f);
-	firstFrame->pointHessiansMarginalized.reserve(wG[0]*hG[0]*0.2f);
-	firstFrame->pointHessiansOut.reserve(wG[0]*hG[0]*0.2f);
+	firstFrame->pointHessians.reserve(globalCalib.wG[0]*globalCalib.hG[0]*0.2f);
+	firstFrame->pointHessiansMarginalized.reserve(globalCalib.wG[0]*globalCalib.hG[0]*0.2f);
+	firstFrame->pointHessiansOut.reserve(globalCalib.wG[0]*globalCalib.hG[0]*0.2f);
 
 
 	float sumID=1e-5, numID=1e-5;
@@ -2039,7 +2036,7 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 		if(rand()/(float)RAND_MAX > keepPercentage) continue;
 
 		Pnt* point = coarseInitializer->points[0]+i;
-		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, wG[0], hG[0], firstFrame,point->my_type, &Hcalib, globalSettings);
+		ImmaturePoint* pt = new ImmaturePoint(point->u+0.5f,point->v+0.5f, globalCalib, firstFrame,point->my_type, &Hcalib, globalSettings);
 
 		if(!std::isfinite(pt->energyTH)) { delete pt; continue; }
 
@@ -2105,13 +2102,13 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 	newFrame->pointHessiansOut.reserve(static_cast<unsigned int>(numPointsTotal*1.2f));
 
 	// Makes immature points at the selectionMap points
-	for(int y=PATTERNPADDING+1;y<hG[0]-PATTERNPADDING-2;y++)
-	for(int x=PATTERNPADDING+1;x<wG[0]-PATTERNPADDING-2;x++)
+	for(int y=PATTERNPADDING+1;y<globalCalib.hG[0]-PATTERNPADDING-2;y++)
+	for(int x=PATTERNPADDING+1;x<globalCalib.wG[0]-PATTERNPADDING-2;x++)
 	{
-		int i = x+y*wG[0];
+		int i = x+y*globalCalib.wG[0];
 
 		if(selectionMap[i]!=0){
-			ImmaturePoint* impt = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMap[i], &Hcalib, globalSettings);
+			ImmaturePoint* impt = new ImmaturePoint(x, y, globalCalib, newFrame, selectionMap[i], &Hcalib, globalSettings);
 			if(!std::isfinite(impt->energyTH)) delete impt;
 			else{
 				newFrame->immaturePoints.push_back(impt);
@@ -2119,7 +2116,7 @@ void FullSystem::makeNewTraces(FrameHessian* newFrame, float* gtDepth)
 		}
 
 		else if (selectionMapDense[i]!=0){
-			ImmaturePoint* imptd = new ImmaturePoint(x, y, wG[0], hG[0], newFrame, selectionMapDense[i], &Hcalib, globalSettings);
+			ImmaturePoint* imptd = new ImmaturePoint(x, y, globalCalib, newFrame, selectionMapDense[i], &Hcalib, globalSettings);
 			if(!std::isfinite(imptd->energyTH)) delete imptd;
 			else newFrame->immaturePointsDense.push_back(imptd);
 		}

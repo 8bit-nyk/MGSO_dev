@@ -97,9 +97,9 @@ double FullSystem::linearizeIMResidual(
 
 		// Get intensity of point at transformed location
 		if(!projectPoint(u_,v_, idepth, dx, dy, HCalib,
-				PRE_RTll, PRE_tTll, drescale, u, v, Ku, Kv, KliP, new_idepth, wG[0], hG[0]))
+				PRE_RTll, PRE_tTll, drescale, u, v, Ku, Kv, KliP, new_idepth, globalCalib.wG[0], globalCalib.hG[0]))
 			{tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
-		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, wG[0]));
+		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, globalCalib.wG[0]));
 
 		if(!std::isfinite((float)hitColor[0])) {tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
 		
@@ -434,7 +434,7 @@ PointHessian* FullSystem::optimizeImmaturePoint(
 	for(int i=0;i<imh->residuals.size();i++)
 		if(imh->residuals[i].state_state == ResState::IN)
 		{
-			PointFrameResidual* r = new PointFrameResidual(wG[0], hG[0], p, p->host, imh->residuals[i].target, std::addressof(globalSettings));
+			PointFrameResidual* r = new PointFrameResidual(std::addressof(globalCalib), p, p->host, imh->residuals[i].target, std::addressof(globalSettings));
 			r->state_NewEnergy = r->state_energy = 0;
 			r->state_NewState = ResState::OUTLIER;
 			r->setState(ResState::IN);

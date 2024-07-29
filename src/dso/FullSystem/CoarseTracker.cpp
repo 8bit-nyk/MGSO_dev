@@ -78,24 +78,24 @@ T* allocAligned(int size, std::vector<T*> &rawPtrVec)
 /**
  * @brief Construct a new Coarse Tracker:: Coarse Tracker object
  * 
- * @param ww 
- * @param hh 
+ * @param globalCalib_ 
  * @param imuIntegration 
+ * @param globalSettings_ 
  */
-CoarseTracker::CoarseTracker(int ww, int hh, dmvio::IMUIntegration &imuIntegration, GlobalSettings& globalSettings_) 
-: lastRef_aff_g2l(0, 0), imuIntegration(imuIntegration), globalSettings(globalSettings_)
+CoarseTracker::CoarseTracker(Global_Calib& globalCalib_, dmvio::IMUIntegration &imuIntegration, GlobalSettings& globalSettings_) 
+: lastRef_aff_g2l(0, 0), imuIntegration(imuIntegration), globalCalib(globalCalib_), globalSettings(globalSettings_)
 {
 	// Set width and height
-	wG0 = ww;
-	hG0 = hh;
+	wG0 = globalCalib.wG[0];
+	hG0 = globalCalib.hG[0];
 
 	// Make coarse tracking templates.
 	// All arrays are aligned to allow for the use of high performance instructions
 	// All pointers are stored in ptrToDelete for the destructor
 	for(int lvl=0; lvl<globalSettings.pyrLevelsUsed; lvl++)
 	{
-		int wl = ww>>lvl;
-		int hl = hh>>lvl;
+		int wl = wG0>>lvl;
+		int hl = hG0>>lvl;
 
 		idepth[lvl] = allocAligned<4,float>(wl*hl, ptrToDelete);
 		weightSums[lvl] = allocAligned<4,float>(wl*hl, ptrToDelete);
@@ -107,15 +107,16 @@ CoarseTracker::CoarseTracker(int ww, int hh, dmvio::IMUIntegration &imuIntegrati
 		pc_color[lvl] = allocAligned<4,float>(wl*hl, ptrToDelete);
 	}
 
+	unsigned int wh = wG0*hG0;
 	// Warped buffers
-	buf_warped_idepth = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_u = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_v = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_dx = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_dy = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_residual = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_weight = allocAligned<4,float>(ww*hh, ptrToDelete);
-	buf_warped_refColor = allocAligned<4,float>(ww*hh, ptrToDelete);
+	buf_warped_idepth = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_u = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_v = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_dx = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_dy = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_residual = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_weight = allocAligned<4,float>(wh, ptrToDelete);
+	buf_warped_refColor = allocAligned<4,float>(wh, ptrToDelete);
 
 
 	newFrame = 0;
@@ -720,6 +721,7 @@ bool CoarseTracker::trackNewestCoarse(
 
 	Mat88 H; Vec8 b;
 	int lastLvl = -1;
+	// Do all the pyramid levels from the coarsest to the normal image
 	for(int lvl=coarsestLvl; lvl>=0; lvl--)
 	{
 		// Do initial calculation
@@ -1070,29 +1072,32 @@ void CoarseTracker::debugPlotIDepthMapFloat(std::vector<IOWrap::Output3DWrapper*
 
 
 /**
- * @brief Construct a new Coarse Distance Map
+ * @brief Construct a new Coarse Distance Map:: Coarse Distance Map object
  * 
  * The coarse distance map shows how far each pixel in a frame is from a valid point
  * The coarse distance map is used to maintain immature point density
  * 
- * @param ww 
- * @param hh 
+ * @param globalCalib_ 
+ * @param pyrLevelsUsed_ 
+ * 
  */
-CoarseDistanceMap::CoarseDistanceMap(int ww, int hh, int pyrLevelsUsed_):
-pyrLevelsUsed(pyrLevelsUsed_)
+CoarseDistanceMap::CoarseDistanceMap(Global_Calib& globalCalib_, int pyrLevelsUsed_):
+globalCalib(globalCalib_), pyrLevelsUsed(pyrLevelsUsed_)
 {
-	wG0 = ww;
-	hG0 = hh;
-	fwdWarpedIDDistFinal = new float[ww*hh/4];
+	wG0 = globalCalib_.wG[0];
+	hG0 = globalCalib_.hG[0];
+	unsigned int wh = wG0*hG0;
 
-	bfsList1 = new Eigen::Vector2i[ww*hh/4];
-	bfsList2 = new Eigen::Vector2i[ww*hh/4];
+	fwdWarpedIDDistFinal = new float[wh/4];
+
+	bfsList1 = new Eigen::Vector2i[wh/4];
+	bfsList2 = new Eigen::Vector2i[wh/4];
 
 	int fac = 1 << (pyrLevelsUsed-1);
 
 
-	coarseProjectionGrid = new PointFrameResidual*[2048*(ww*hh/(fac*fac))];
-	coarseProjectionGridNum = new int[ww*hh/(fac*fac)];
+	coarseProjectionGrid = new PointFrameResidual*[2048*(wh/(fac*fac))];
+	coarseProjectionGridNum = new int[wh/(fac*fac)];
 
 	w[0]=h[0]=0;
 }

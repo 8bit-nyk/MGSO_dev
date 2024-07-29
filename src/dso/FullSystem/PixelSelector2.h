@@ -30,6 +30,7 @@
  
 #include "util/NumType.h"
 #include "util/settings.h"
+#include "util/globalCalib.h"
 
 // Because histogram is only used to calculate quartiles
 // Number of bins only affects quartile resolution
@@ -52,7 +53,7 @@ public:
 	int makeMaps( const FrameHessian* const fh, float* map_out, const float* mask, 
 	float density, int recursionsLeft=1, float thFactor=1, bool displaygui = true);
 
-	PixelSelector(int w0, int h0, int w1, int w2, float _minGradHistCut, float _minGradHistAdd, GlobalSettings& globalSettings_);
+	PixelSelector(Global_Calib& globalCalib_, float _minGradHistCut, float _minGradHistAdd, GlobalSettings& globalSettings_);
 	~PixelSelector();
 
 	void makeThresTable(const FrameHessian* const fh);
@@ -63,6 +64,7 @@ private:
 			float* map_out, const float* mask, int pot, float thFactor=1);
 
 	GlobalSettings& globalSettings;
+	Global_Calib& globalCalib;
 
 	unsigned char* randomPattern;
 

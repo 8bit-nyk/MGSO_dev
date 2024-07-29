@@ -155,7 +155,7 @@ class FullSystem {
 public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 	FullSystem(bool linearizeOperationPassed, 
-				const dso::Global_Calib& globalCalib,
+				dso::Global_Calib& globalCalib,
 				const dmvio::IMUCalibration& imuCalibration,
                dmvio::IMUSettings& imuSettings,
 			   GlobalSettings& globalSettings_);
@@ -197,6 +197,7 @@ public:
 
 private:
 	GlobalSettings& globalSettings;
+	Global_Calib& globalCalib;
 
     dmvio::IMUIntegration imuIntegration;
     bool imuUsedBefore = false;
@@ -209,8 +210,6 @@ public:
 
 private:
 	CalibHessian Hcalib;
-	int wG[PYR_LEVELS];
-	int hG[PYR_LEVELS];
 
     dmvio::GravityInitializer gravityInit;
 
