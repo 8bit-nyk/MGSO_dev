@@ -39,9 +39,8 @@ namespace dso
  * Hessian component associated with one point
  * 
  * @param rawPoint 
- * @param Hcalib 
  */
-PointHessian::PointHessian(const ImmaturePoint* const rawPoint, CalibHessian* Hcalib, GlobalSettings& globalSettings_):
+PointHessian::PointHessian(const ImmaturePoint* const rawPoint, GlobalSettings& globalSettings_):
 globalSettings(globalSettings_)
 {
 	instanceCounter++;

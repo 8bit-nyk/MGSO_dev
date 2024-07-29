@@ -72,8 +72,10 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
 		if(colourValid){
 			int u_int = static_cast<int>(u);
 			int v_int = static_cast<int>(v);
-			cv::Vec3f tmpC = host->dI_c.at<cv::Vec3f>(v_int,u_int);
-			colour3[idx][0]	= tmpC[0]; colour3[idx][1]	= tmpC[1]; colour3[idx][2]	= tmpC[2];
+			unsigned int index = (v_int*wG0+u_int)*3;
+			colour3[idx][0]	= host->dI_c_data[index]; 
+			colour3[idx][1] = host->dI_c_data[index+1]; 
+			colour3[idx][2]	= host->dI_c_data[index+2];
 		}
 
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}

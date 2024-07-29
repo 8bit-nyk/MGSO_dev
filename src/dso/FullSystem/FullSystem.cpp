@@ -2041,7 +2041,7 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 		if(!std::isfinite(pt->energyTH)) { delete pt; continue; }
 
 		pt->idepth_max=pt->idepth_min=1;
-		PointHessian* ph = new PointHessian(pt, &Hcalib, globalSettings);
+		PointHessian* ph = new PointHessian(pt, globalSettings);
 		delete pt;
 		if(!std::isfinite(ph->energyTH)) {delete ph; continue;}
 

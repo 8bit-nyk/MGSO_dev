@@ -596,7 +596,7 @@ struct PointHessian : public Point
 
 
 	void release();
-	PointHessian(const ImmaturePoint* const rawPoint, CalibHessian* Hcalib, GlobalSettings& globalSettings_);
+	PointHessian(const ImmaturePoint* const rawPoint, GlobalSettings& globalSettings_);
     inline ~PointHessian() {assert(efPoint==0); release(); instanceCounter--;}
 
 
