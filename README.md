@@ -121,20 +121,20 @@ first and seeing if it works.
 Download a TUM-VI sequence (download in the format `Euroc / DSO 512x512`) at https://vision.in.tum.de/data/datasets/visual-inertial-dataset
 
     bin/dmvio_dataset
-        files=XXXX/datasetXXXX/dso/cam0/images              
-        vignette=XXXX/datasetXXXX/dso/cam0/vignette.png
-        imuFile=XXXX/datasetXXXX/dso/imu.txt
-        gtFile=XXXX/datasetXXXX/dso/gt_imu.csv
-        calib=PATH_TO_DMVIO/configs/tumvi_calib/camera02.txt
-        gamma=PATH_TO_DMVIO/configs/tumvi_calib/pcalib.txt
-        imuCalib=PATH_TO_DMVIO/configs/tumvi_calib/camchain.yaml
-        mode=0
-        use16Bit=1
-        preset=0                                                        # use 1 for realtime
-        nogui=0                                                         # use 1 to enable GUI
-        resultsPrefix=/PATH_TO_RESULTS/
-        settingsFile=PATH_TO_DMVIO/configs/tumvi.yaml
-        start=2                                                         
+        --files=XXXX/datasetXXXX/dso/cam0/images              
+        --vignette=XXXX/datasetXXXX/dso/cam0/vignette.png
+        --imuFile=XXXX/datasetXXXX/dso/imu.txt
+        --gtFile=XXXX/datasetXXXX/dso/gt_imu.csv
+        --calib=PATH_TO_DMVIO/configs/tumvi_calib/camera02.txt
+        --gamma=PATH_TO_DMVIO/configs/tumvi_calib/pcalib.txt
+        --imuCalib=PATH_TO_DMVIO/configs/tumvi_calib/camchain.yaml
+        --mode=0
+        --use16Bit=1
+        --preset=0                                                        # use 1 for realtime
+        --nogui=0                                                         # use 1 to enable GUI
+        --resultsPrefix=/PATH_TO_RESULTS/
+        --settingsFile=PATH_TO_DMVIO/configs/tumvi.yaml
+        --start=2                                                         
 
 Instead of typing this long command you can use the [python tools](https://github.com/lukasvst/dm-vio-python-tools).
 

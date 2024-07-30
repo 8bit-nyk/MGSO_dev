@@ -1,7 +1,7 @@
-SET(PROJECT_NAME DMVIO)
+CMAKE_MINIMUM_REQUIRED(VERSION 3.20)
 
-PROJECT(${PROJECT_NAME})
-CMAKE_MINIMUM_REQUIRED(VERSION 3.1)
+SET(PROJECT_NAME GSO)
+PROJECT(${PROJECT_NAME} LANGUAGES CXX)
 
 
 IF(NOT CMAKE_BUILD_TYPE)
@@ -9,33 +9,59 @@ IF(NOT CMAKE_BUILD_TYPE)
 ENDIF()
 set(BUILD_TYPE RelWithDebInfo)
 
+set(CUDA_ARCHITECTURES native)
+set(CUDA_STANDARD 17)
+set(CUDA_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CXX_STANDARD_REQUIRED ON)
+
 set(EXECUTABLE_OUTPUT_PATH bin)
 set(LIBRARY_OUTPUT_PATH lib)
-set(OpenCV_DIR /home/gy/devel/fslam_ros_docker/FSLAM/Thirdparty/CompiledLibs/share/OpenCV)
-message ("OPENCV Directory: ${OpenCV_DIR}")
-message("OpenCV_LIBS=${OpenCV_LIBS}")
+
 set(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 message ("The CMAKE prefix path is: ${CMAKE_PREFIX_PATH}")
 
+set(Torch_DIR /home/gy/devel/utility/libtorch/share/cmake/Torch)
+find_package(Torch REQUIRED)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS} -pthread")
+
+find_package(OpenCV 4)
+
 # required libraries
+find_package(CUDA REQUIRED)
 find_package(SuiteParse REQUIRED)
 find_package(Eigen3 REQUIRED)
+
 find_package(Boost COMPONENTS system thread filesystem chrono serialization date_time timer)
-find_package(GTSAM REQUIRED)
-find_package(yaml-cpp REQUIRED)
-
-find_package(realsense2 REQUIRED)
-
 IF(${Boost_VERSION} GREATER_EQUAL 106500)
     message("Building with stacktrace support.")
 	set(STACKTRACE_LIBRARIES dl)
 	set(STACKTRACE_DEFINES "-DSTACKTRACE -DBOOST_STACKTRACE_USE_ADDR2LINE")
 ENDIF()
 
+find_package(GTSAM REQUIRED)
+find_package(yaml-cpp REQUIRED)
+find_package(jsoncpp REQUIRED)
+
+find_package(OpenGL REQUIRED)
+find_package(glm REQUIRED)
+find_package(glfw3 REQUIRED)
+
+find_package(realsense2 REQUIRED)
+
 # optional libraries
 find_package(LibZip QUIET)
 find_package(Pangolin 0.2)
-find_package(OpenCV 3.4.16)
+
+
+add_library(simple_knn SHARED
+	${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.cu
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.cu
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.h)
+
+target_link_libraries(simple_knn "${TORCH_LIBRARIES}")
 
 
 IF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
@@ -47,6 +73,10 @@ ENDIF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 
 # flags
 add_definitions("-DENABLE_SSE")
+
+# ignore BOOST deprecated headers
+add_definitions("-DBOOST_ALLOW_DEPRECATED_HEADERS")
+add_definitions("-DBOOST_BIND_GLOBAL_PLACEHOLDERS")
 set(CMAKE_CXX_FLAGS
     "${SSE_FLAGS}"
 )
@@ -60,20 +90,19 @@ set(CMAKE_CXX_FLAGS_RELEASE
 	"-O3 -DNDEBUG"
 )
 
-set(CMAKE_CXX_STANDARD 14)
-
 if (MSVC)
      set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /EHsc")
 endif (MSVC)
 
 set(DSO_SOURCE_DIR ${PROJECT_SOURCE_DIR}/src/dso)
 
+
 # DSO Source files
 set(dso_SOURCE_FILES
         ${DSO_SOURCE_DIR}/FullSystem/FullSystem.cpp
         ${DSO_SOURCE_DIR}/FullSystem/FullSystemOptimize.cpp
         ${DSO_SOURCE_DIR}/FullSystem/FullSystemOptPoint.cpp
-        ${DSO_SOURCE_DIR}/FullSystem/FullSystemDebugStuff.cpp
+        ${DSO_SOURCE_DIR}/FullSystem/FullSystemLogs.cpp
         ${DSO_SOURCE_DIR}/FullSystem/FullSystemMarginalize.cpp
         ${DSO_SOURCE_DIR}/FullSystem/Residuals.cpp
         ${DSO_SOURCE_DIR}/FullSystem/CoarseTracker.cpp
@@ -137,6 +166,8 @@ include_directories(
 
 # decide if we have pangolin
 if (Pangolin_FOUND)
+	message ("OPENCV Directory: ${OpenCV_DIR}")
+	message("OpenCV_LIBS=${OpenCV_LIBS}")
 	message("--- found PANGOLIN, compiling with pangolin library.")
 	include_directories( ${Pangolin_INCLUDE_DIRS} ) 
 	set(dso_pangolin_SOURCE_FILES
@@ -196,14 +227,6 @@ if (OpenCV_FOUND AND Pangolin_FOUND)
 	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/src/main_dmvio_dataset.cpp)
 	set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
     target_link_libraries(dmvio_dataset dmvio ${DMVIO_LINKED_LIBRARIES})
-
-	if(realsense2_FOUND)
-		message("--- compiling dmvio_t265.")
-		set(dmvio_t265_SOURCE_FILES ${PROJECT_SOURCE_DIR}/src/live/RealsenseT265.cpp)
-		add_executable(dmvio_t265 ${PROJECT_SOURCE_DIR}/src/main_dmvio_t265.cpp ${dmvio_t265_SOURCE_FILES})
-		target_link_libraries(dmvio_t265 dmvio ${DMVIO_LINKED_LIBRARIES} realsense2::realsense2)
-	endif()
-
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()
