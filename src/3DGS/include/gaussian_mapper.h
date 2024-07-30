@@ -34,7 +34,6 @@
 
 #include <opencv2/opencv.hpp>
 #include <opencv2/cudaimgproc.hpp>
-#include <opencv2/cudastereo.hpp>
 #include <opencv2/cudawarping.hpp>
 
 #include <jsoncpp/json/json.h>
@@ -43,7 +42,6 @@
 #include "ORB-SLAM3/Thirdparty/Sophus/sophus/se3.hpp"
 
 #include "operate_points.h"
-#include "stereo_vision.h"
 #include "tensor_utils.h"
 #include "gaussian_keyframe.h"
 #include "gaussian_scene.h"
@@ -71,9 +69,7 @@ struct UndistortParams
 enum SystemSensorType
 {
     INVALID = 0,
-    MONOCULAR = 1,
-    STEREO = 2,
-    RGBD = 3
+    MONOCULAR = 1
 };
 
 struct VariableParameters
@@ -276,13 +272,6 @@ protected:
     SystemSensorType sensor_type_;
 
     float monocular_inactive_geo_densify_max_pixel_dist_ = 20.0;
-    float stereo_baseline_length_ = 0.0f;
-    int stereo_min_disparity_ = 0;
-    int stereo_num_disparity_ = 128;
-    cv::Mat stereo_Q_;
-    cv::Ptr<cv::cuda::StereoSGM> stereo_cv_sgm_;
-    float RGBD_min_depth_ = 0.0f;
-    float RGBD_max_depth_ = 100.0f;
 
     bool inactive_geo_densify_ = true;
     int depth_cached_ = 0;

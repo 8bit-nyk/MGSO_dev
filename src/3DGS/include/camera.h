@@ -130,8 +130,6 @@ public:
 
     bool prior_focal_length_ = false;
 
-    float stereo_bf_ = 0.0f;
-
     cv::Mat dist_coeff_ = (cv::Mat_<float>(1, 4) << 0.0f, 0.0f, 0.0f, 0.0f);
     cv::Mat undistort_map1, undistort_map2;
     cv::Mat undistort_mask;

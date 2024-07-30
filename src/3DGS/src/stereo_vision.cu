@@ -36,30 +36,6 @@ namespace cg = cooperative_groups;
 #include "cuda_rasterizer/operate_points.h"
 #include "cuda_rasterizer/stereo_vision.h"
 
-__global__ void reproject_depths_pinhole(
-    int P,
-    const int width,
-    const float fx,
-    const float fy,
-    const float cx,
-    const float cy,
-    const float* depths,
-    const bool* mask,
-    float* points)
-{
-    auto idx = cg::this_grid().thread_rank();
-    if (idx >= P || !mask[idx])
-        return;
-
-    int v = idx / width;
-    int u = idx - v * width;
-    float depth = depths[idx];
-
-    float3 point = reproject_depth_pinhole(
-        u, v, depth, fx, fy, cx, cy);
-    insert_point_to_pcd(idx, point, points);
-}
-
 __global__ void search_neighborhood_to_estimate_depth_and_reproject_pinhole(
     int N,
     int width,

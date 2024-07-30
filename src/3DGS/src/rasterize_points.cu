@@ -20,7 +20,7 @@
 #include <memory>
 #include "cuda_rasterizer/config.h"
 #include "cuda_rasterizer/rasterizer.h"
-#include "include/rasterize_points.h"
+#include "3DGS/include/rasterize_points.h"
 #include <fstream>
 #include <string>
 #include <functional>

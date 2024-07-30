@@ -87,24 +87,6 @@ GaussianMapper::GaussianMapper(
         this->sensor_type_ = MONOCULAR;
     }
     break;
-    case ORB_SLAM3::System::STEREO:
-    case ORB_SLAM3::System::IMU_STEREO:
-    {
-        this->sensor_type_ = STEREO;
-        this->stereo_baseline_length_ = pSLAM->getSettings()->b();
-        this->stereo_cv_sgm_ = cv::cuda::createStereoSGM(
-            this->stereo_min_disparity_,
-            this->stereo_num_disparity_);
-        this->stereo_Q_ = pSLAM->getSettings()->Q().clone();
-        stereo_Q_.convertTo(stereo_Q_, CV_32FC3, 1.0);
-    }
-    break;
-    case ORB_SLAM3::System::RGBD:
-    case ORB_SLAM3::System::IMU_RGBD:
-    {
-        this->sensor_type_ = RGBD;
-    }
-    break;
     default:
     {
         throw std::runtime_error("[Gaussian Mapper]Unsupported sensor type!");
@@ -140,15 +122,9 @@ GaussianMapper::GaussianMapper(
                         0.f, 0.f, 1.f
             );
 
-            // camera.width_ = this->sensor_type_ == STEREO ? undistort_params.old_size_.width
-            //                                              : graphics_utils::roundToIntegerMultipleOf16(
-            //                                                    undistort_params.old_size_.width);
             camera.width_ = undistort_params.old_size_.width;
             float x_ratio = static_cast<float>(camera.width_) / undistort_params.old_size_.width;
 
-            // camera.height_ = this->sensor_type_ == STEREO ? undistort_params.old_size_.height
-            //                                               : graphics_utils::roundToIntegerMultipleOf16(
-            //                                                     undistort_params.old_size_.height);
             camera.height_ = undistort_params.old_size_.height;
             float y_ratio = static_cast<float>(camera.height_) / undistort_params.old_size_.height;
 
@@ -199,20 +175,6 @@ GaussianMapper::GaussianMapper(
             viewer_main_undistort_mask_[camera.camera_id_] =
                 tensor_utils::cvMat2TorchTensor_Float32(
                     viewer_main_undistort_mask, device_type_);
-
-            if (this->sensor_type_ == STEREO) {
-                camera.stereo_bf_ = stereo_baseline_length_ * camera.params_[0];
-                if (this->stereo_Q_.cols != 4) {
-                    this->stereo_Q_ = cv::Mat(4, 4, CV_32FC1);
-                    this->stereo_Q_.setTo(0.0f);
-                    this->stereo_Q_.at<float>(0, 0) = 1.0f;
-                    this->stereo_Q_.at<float>(0, 3) = -camera.params_[2];
-                    this->stereo_Q_.at<float>(1, 1) = 1.0f;
-                    this->stereo_Q_.at<float>(1, 3) = -camera.params_[3];
-                    this->stereo_Q_.at<float>(2, 3) = camera.params_[0];
-                    this->stereo_Q_.at<float>(3, 2) = 1.0f / stereo_baseline_length_;
-                }
-            }
         }
         else if (SLAM_camera->GetType() == ORB_SLAM3::GeometricCamera::CAM_FISHEYE) {
             camera.setModelId(Camera::CameraModelType::FISHEYE);
@@ -258,14 +220,6 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
 
     monocular_inactive_geo_densify_max_pixel_dist_ =
         settings_file["Monocular.inactive_geo_densify_max_pixel_dist"].operator float();
-    stereo_min_disparity_ =
-        settings_file["Stereo.min_disparity"].operator int();
-    stereo_num_disparity_ =
-        settings_file["Stereo.num_disparity"].operator int();
-    RGBD_min_depth_ =
-        settings_file["RGBD.min_depth"].operator float();
-    RGBD_max_depth_ =
-        settings_file["RGBD.max_depth"].operator float();
 
     inactive_geo_densify_ =
         (settings_file["Mapper.inactive_geo_densify"].operator int()) != 0;
@@ -411,18 +365,11 @@ void GaussianMapper::run()
                         Camera& camera = scene_->cameras_.at(pKF->mpCamera->GetId());
                         new_kf->setCameraParams(camera);
 
-                        // Image (left if STEREO)
                         cv::Mat imgRGB = pKF->imgLeftRGB;
-                        if (this->sensor_type_ == STEREO)
-                            imgRGB_undistorted = imgRGB;
-                        else
-                            camera.undistortImage(imgRGB, imgRGB_undistorted);
+                        camera.undistortImage(imgRGB, imgRGB_undistorted);
                         // Auxiliary Image
                         cv::Mat imgAux = pKF->imgAuxiliary;
-                        if (this->sensor_type_ == RGBD)
-                            camera.undistortImage(imgAux, imgAux_undistorted);
-                        else
-                            imgAux_undistorted = imgAux;
+                        imgAux_undistorted = imgAux;
 
                         new_kf->original_image_ =
                             tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
@@ -858,111 +805,6 @@ void GaussianMapper::combineMappingOperations()
             }
         }
         break;
-
-        case ORB_SLAM3::MappingOperation::OprType::LoopClosingBA:
-        {
-            std::cout << "[Gaussian Mapper]Loop Closure Detected."
-                      << std::endl;
-
-            // Get the loop keyframe scale modification factor
-            float loop_kf_scale = opr.mfScale;
-
-            // Get new keyframes (scaled transformation applied in ORB-SLAM3)
-            auto& associated_kfs = opr.associatedKeyFrames();
-            // Mark the transformed points to avoid transforming more than once
-            torch::Tensor point_not_transformed_flags =
-                torch::full(
-                    {gaussians_->xyz_.size(0)},
-                    true,
-                    torch::TensorOptions().device(device_type_).dtype(torch::kBool));
-            if (record_loop_ply_)
-                savePly(result_dir_ / (std::to_string(getIteration()) + "_0_before_loop_correction"));
-            int num_transformed = 0;
-            // Add keyframes to the scene
-            for (auto& kf : associated_kfs) {
-                // Keyframe Id
-                auto kfid = std::get<0>(kf);
-                std::shared_ptr<GaussianKeyframe> pkf = scene_->getKeyframe(kfid);
-                // In case new points are added in handleNewKeyframe()
-                int64_t num_new_points = gaussians_->xyz_.size(0) - point_not_transformed_flags.size(0);
-                if (num_new_points > 0)
-                    point_not_transformed_flags = torch::cat({
-                        point_not_transformed_flags,
-                        torch::full({num_new_points}, true, point_not_transformed_flags.options())},
-                        /*dim=*/0);
-                // If kf is already in the scene, evaluate the change in pose,
-                // if too large we perform loop correction on its visible model points.
-                // If not in the scene, create a new one.
-                if (pkf) {
-                    auto& pose = std::get<2>(kf);
-                    // If is loop closure kf
-// if (std::get<4>(kf)) {
-// renderAndRecordKeyframe(pkf, result_dir_, "_0_before_loop_correction");
-                        Sophus::SE3f original_pose = pkf->getPosef(); // original_pose = old, inv_pose = new
-                        Sophus::SE3f inv_pose = pose.inverse();
-                        Sophus::SE3f diff_pose = inv_pose * original_pose;
-                        bool large_rot = !diff_pose.rotationMatrix().isApprox(
-                            Eigen::Matrix3f::Identity(), large_rot_th_);
-                        bool large_trans = !diff_pose.translation().isMuchSmallerThan(
-                            1.0, large_trans_th_);
-                        if (large_rot || large_trans) {
-                            std::cout << "[Gaussian Mapper]Large loop correction detected, transforming visible points of kf "
-                                    << kfid << std::endl;
-                            diff_pose.translation() -= inv_pose.translation(); // t = (R_new * t_old + t_new) - t_new
-                            diff_pose.translation() *= loop_kf_scale;          // t = s * (R_new * t_old)
-                            diff_pose.translation() += inv_pose.translation(); // t = (s * R_new * t_old) + t_new
-                            torch::Tensor diff_pose_tensor =
-                                tensor_utils::EigenMatrix2TorchTensor(
-                                    diff_pose.matrix(), device_type_).transpose(0, 1);
-                            {
-                                std::unique_lock<std::mutex> lock_render(mutex_render_);
-                                gaussians_->scaledTransformVisiblePointsOfKeyframe(
-                                    point_not_transformed_flags,
-                                    diff_pose_tensor,
-                                    pkf->world_view_transform_,
-                                    pkf->full_proj_transform_,
-                                    pkf->creation_iter_,
-                                    stableNumIterExistence(),
-                                    num_transformed,
-                                    loop_kf_scale); // selected xyz *= s
-                            }
-                            // Give loop keyframes times of use
-                            increaseKeyframeTimesOfUse(pkf, loop_closure_increased_times_of_use_);
-// renderAndRecordKeyframe(pkf, result_dir_, "_1_after_loop_transforming_points");
-// std::cout<<num_transformed<<std::endl;
-                        }
-// }
-                    pkf->setPose(
-                        pose.unit_quaternion().cast<double>(),
-                        pose.translation().cast<double>());
-                    pkf->computeTransformTensors();
-// if (std::get<4>(kf)) renderAndRecordKeyframe(pkf, result_dir_, "_2_after_pose_correction");
-                }
-                else {
-                    handleNewKeyframe(kf);
-                }
-            }
-            if (record_loop_ply_)
-                savePly(result_dir_ / (std::to_string(getIteration()) + "_1_after_loop_correction"));
-// keyframesToJson(result_dir_ / (std::to_string(getIteration()) + "_0_before_loop_correction"));
-
-            // Get new points (scaled transformation applied in ORB-SLAM3, so this step is performed at last to avoid scaling twice)
-            auto& associated_points = opr.associatedMapPoints();
-            auto& points = std::get<0>(associated_points);
-            auto& colors = std::get<1>(associated_points);
-
-            // Add new points to the model
-            if (initial_mapped_ && points.size() >= 30) {
-                torch::NoGradGuard no_grad;
-                std::unique_lock<std::mutex> lock_render(mutex_render_);
-                gaussians_->increasePcd(points, colors, getIteration());
-            }
-
-            // Mark this iteration
-            loop_closure_iteration_ = true;
-        }
-        break;
-
         case ORB_SLAM3::MappingOperation::OprType::ScaleRefinement:
         {
             std::cout << "[Gaussian Mapper]Scale refinement Detected. Transforming all kfs and points..."
@@ -1037,18 +879,11 @@ void GaussianMapper::handleNewKeyframe(
         Camera& camera = scene_->cameras_.at(std::get<1>(kf));
         pkf->setCameraParams(camera);
 
-        // Image (left if STEREO)
         cv::Mat imgRGB = std::get<3>(kf);
-        if (this->sensor_type_ == STEREO)
-            imgRGB_undistorted = imgRGB;
-        else
-            camera.undistortImage(imgRGB, imgRGB_undistorted);
+        camera.undistortImage(imgRGB, imgRGB_undistorted);
         // Auxiliary Image
         cv::Mat imgAux = std::get<5>(kf);
-        if (this->sensor_type_ == RGBD)
-            camera.undistortImage(imgAux, imgAux_undistorted);
-        else
-            imgAux_undistorted = imgAux;
+        imgAux_undistorted = imgAux;
 
         pkf->original_image_ =
             tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
@@ -1262,180 +1097,6 @@ void GaussianMapper::increasePcdByKeyframeInactiveGeoDensify(
             tensor_utils::EigenMatrix2TorchTensor(
                 Twc.matrix(), device_type_).transpose(0, 1);
         transformPoints(points3D_valid, Twc_tensor);
-        // Add new points to the cache
-        if (depth_cached_ == 0) {
-            depth_cache_points_ = points3D_valid;
-            depth_cache_colors_ = colors_valid;
-        }
-        else {
-            depth_cache_points_ = torch::cat({depth_cache_points_, points3D_valid}, /*dim=*/0);
-            depth_cache_colors_ = torch::cat({depth_cache_colors_, colors_valid}, /*dim=*/0);
-        }
-// savePly(result_dir_ / (std::to_string(getIteration()) + "_" + std::to_string(pkf->fid_) + "_1_after_inactive_geo_densify"));
-    }
-    break;
-    case STEREO:
-    {
-// savePly(result_dir_ / (std::to_string(getIteration()) + "_" + std::to_string(pkf->fid_) + "_0_before_inactive_geo_densify"));
-        cv::cuda::GpuMat rgb_left_gpu, rgb_right_gpu;
-        cv::cuda::GpuMat gray_left_gpu, gray_right_gpu;
-
-        rgb_left_gpu.upload(pkf->img_undist_);
-        rgb_right_gpu.upload(pkf->img_auxiliary_undist_);
-
-        // From CV_32FC3 to CV_32FC1
-        cv::cuda::cvtColor(rgb_left_gpu, gray_left_gpu, cv::COLOR_RGB2GRAY);
-        cv::cuda::cvtColor(rgb_right_gpu, gray_right_gpu, cv::COLOR_RGB2GRAY);
-
-        // From CV_32FC1 to CV_8UC1
-        gray_left_gpu.convertTo(gray_left_gpu, CV_8UC1, 255.0);
-        gray_right_gpu.convertTo(gray_right_gpu, CV_8UC1, 255.0);
-
-        // Compute disparity
-        cv::cuda::GpuMat cv_disp;
-        stereo_cv_sgm_->compute(gray_left_gpu, gray_right_gpu, cv_disp);
-        cv_disp.convertTo(cv_disp, CV_32F, 1.0 / 16.0);
-
-        // Reproject to get 3D points
-        cv::cuda::GpuMat cv_points3D;
-        cv::cuda::reprojectImageTo3D(cv_disp, cv_points3D, stereo_Q_, 3);
-
-        // From cv::cuda::GpuMat to torch::Tensor
-        torch::Tensor disp = tensor_utils::cvGpuMat2TorchTensor_Float32(cv_disp);
-        disp = disp.flatten(0, 1).contiguous();
-        torch::Tensor points3D = tensor_utils::cvGpuMat2TorchTensor_Float32(cv_points3D);
-        points3D = points3D.permute({1, 2, 0}).flatten(0, 1).contiguous();
-        torch::Tensor colors = tensor_utils::cvGpuMat2TorchTensor_Float32(rgb_left_gpu);
-        colors = colors.permute({1, 2, 0}).flatten(0, 1).contiguous();
-    
-        // Clear undisired and unreliable stereo points
-        torch::Tensor point_valid_flags = torch::full(
-            {disp.size(0)}, false, torch::TensorOptions().dtype(torch::kBool).device(device_type_));
-        int nkps_twice = pkf->kps_pixel_.size();
-        int width = pkf->image_width_;
-        for (int kpidx = 0; kpidx < nkps_twice; kpidx += 2) {
-            int idx = static_cast<int>(/*u*/pkf->kps_pixel_[kpidx]) + static_cast<int>(/*v*/pkf->kps_pixel_[kpidx + 1]) * width;
-            // int u = static_cast<int>(/*u*/pkf->kps_pixel_[kpidx]);
-            // if (u < 0.3 * width || u > 0.7 * width)
-            point_valid_flags[idx] = true;
-            // idx += width;
-            // if (idx < disp.size(0)) {
-            //     point_valid_flags[idx - 3] = true;
-            //     point_valid_flags[idx - 2] = true;
-            //     point_valid_flags[idx - 1] = true;
-            //     point_valid_flags[idx] = true;
-            // }
-            // idx -= (2 * width);
-            // if (idx > 0) {
-            //     point_valid_flags[idx] = true;
-            //     point_valid_flags[idx + 1] = true;
-            //     point_valid_flags[idx + 2] = true;
-            //     point_valid_flags[idx + 3] = true;
-            // }
-            // idx += width;
-            // idx += 3;
-            // if (idx < disp.size(0)) {
-            //     point_valid_flags[idx] = true;
-            //     point_valid_flags[idx - 1] = true;
-            //     point_valid_flags[idx - 2] = true;
-            // }
-            // idx -= 6;
-            // if (idx > 0) {
-            //     point_valid_flags[idx] = true;
-            //     point_valid_flags[idx + 1] = true;
-            //     point_valid_flags[idx + 2] = true;
-            // }
-        }
-        point_valid_flags = torch::logical_and(
-            point_valid_flags,
-            torch::where(disp > static_cast<float>(stereo_cv_sgm_->getMinDisparity()), true, false));
-        point_valid_flags = torch::logical_and(
-            point_valid_flags,
-            torch::where(disp < static_cast<float>(stereo_cv_sgm_->getNumDisparities()), true, false));
-
-        torch::Tensor points3D_valid = points3D.index({point_valid_flags});
-        torch::Tensor colors_valid = colors.index({point_valid_flags});
-
-        // Transform points to the world coordinate
-        torch::Tensor Twc_tensor =
-            tensor_utils::EigenMatrix2TorchTensor(
-                Twc.matrix(), device_type_).transpose(0, 1);
-        transformPoints(points3D_valid, Twc_tensor);
-
-        // Add new points to the cache
-        if (depth_cached_ == 0) {
-            depth_cache_points_ = points3D_valid;
-            depth_cache_colors_ = colors_valid;
-        }
-        else {
-            depth_cache_points_ = torch::cat({depth_cache_points_, points3D_valid}, /*dim=*/0);
-            depth_cache_colors_ = torch::cat({depth_cache_colors_, colors_valid}, /*dim=*/0);
-        }
-// savePly(result_dir_ / (std::to_string(getIteration()) + "_" + std::to_string(pkf->fid_) + "_1_after_inactive_geo_densify"));
-    }
-    break;
-    case RGBD:
-    {
-// savePly(result_dir_ / (std::to_string(getIteration()) + "_" + std::to_string(pkf->fid_) + "_0_before_inactive_geo_densify"));
-        cv::cuda::GpuMat img_rgb_gpu, img_depth_gpu;
-        img_rgb_gpu.upload(pkf->img_undist_);
-        img_depth_gpu.upload(pkf->img_auxiliary_undist_);
-
-        // From cv::cuda::GpuMat to torch::Tensor
-        torch::Tensor rgb = tensor_utils::cvGpuMat2TorchTensor_Float32(img_rgb_gpu);
-        rgb = rgb.permute({1, 2, 0}).flatten(0, 1).contiguous();
-        torch::Tensor depth = tensor_utils::cvGpuMat2TorchTensor_Float32(img_depth_gpu);
-        depth = depth.flatten(0, 1).contiguous();
-
-        // To clear undisired and unreliable depth
-        torch::Tensor point_valid_flags = torch::full(
-            {depth.size(0)}, false/*true*/, torch::TensorOptions().dtype(torch::kBool).device(device_type_));
-        int nkps_twice = pkf->kps_pixel_.size();
-        int width = pkf->image_width_;
-        for (int kpidx = 0; kpidx < nkps_twice; kpidx += 2) {
-            int idx = static_cast<int>(/*u*/pkf->kps_pixel_[kpidx]) + static_cast<int>(/*v*/pkf->kps_pixel_[kpidx + 1]) * width;
-            point_valid_flags[idx] = true;
-        }
-        point_valid_flags = torch::logical_and(
-            point_valid_flags,
-            torch::where(depth > RGBD_min_depth_, true, false));
-        point_valid_flags = torch::logical_and(
-            point_valid_flags,
-            torch::where(depth < RGBD_max_depth_, true, false));
-
-        torch::Tensor colors_valid = rgb.index({point_valid_flags});
-
-        // Reproject to get 3D points
-        torch::Tensor points3D_valid;
-        Camera& camera = scene_->cameras_.at(pkf->camera_id_);
-        switch (camera.model_id_)
-        {
-        case Camera::PINHOLE:
-        {
-            points3D_valid = reprojectDepthPinhole(
-                depth, point_valid_flags, pkf->intr_, pkf->image_width_);
-        }
-        break;
-        case Camera::FISHEYE:
-        {
-            //TODO: support fisheye camera?
-            throw std::runtime_error("[Gaussian Mapper]Fisheye cameras are not supported currently!");
-        }
-        break;
-        default:
-        {
-            throw std::runtime_error("[Gaussian Mapper]Invalid camera model!");
-        }
-        break;
-        }
-        points3D_valid = points3D_valid.index({point_valid_flags});
-
-        // Transform points to the world coordinate
-        torch::Tensor Twc_tensor =
-            tensor_utils::EigenMatrix2TorchTensor(
-                Twc.matrix(), device_type_).transpose(0, 1);
-        transformPoints(points3D_valid, Twc_tensor);
-
         // Add new points to the cache
         if (depth_cached_ == 0) {
             depth_cache_points_ = points3D_valid;

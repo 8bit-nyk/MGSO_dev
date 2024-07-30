@@ -23,12 +23,6 @@
 #include <memory>
 #include <vector>
 
-torch::Tensor reprojectDepthPinhole(
-    torch::Tensor& depth,
-    torch::Tensor& mask,
-    std::vector<float>& intr,
-    int width);
-
 std::tuple<torch::Tensor, torch::Tensor>
 monocularPinholeInactiveGeoDensifyBySearchingNeighborhoodKeypoints(
     torch::Tensor& kps_pixel,

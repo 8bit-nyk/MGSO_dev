@@ -16,7 +16,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "include/operate_points.h"
+#include "3DGS/include/operate_points.h"
 #include <iostream>
 #include <fstream>
 #include <algorithm>

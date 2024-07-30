@@ -1,9 +1,10 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 3.20)
+CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
 
 SET(PROJECT_NAME GSO)
 PROJECT(${PROJECT_NAME} LANGUAGES CXX)
 
 
+# Settings
 IF(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 ENDIF()
@@ -12,9 +13,12 @@ set(BUILD_TYPE RelWithDebInfo)
 set(CUDA_ARCHITECTURES native)
 set(CUDA_STANDARD 17)
 set(CUDA_STANDARD_REQUIRED ON)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CXX_STANDARD_REQUIRED ON)
+
+set(CAFFE2_USE_CUDNN on)
 
 set(EXECUTABLE_OUTPUT_PATH bin)
 set(LIBRARY_OUTPUT_PATH lib)
@@ -22,61 +26,8 @@ set(LIBRARY_OUTPUT_PATH lib)
 set(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 message ("The CMAKE prefix path is: ${CMAKE_PREFIX_PATH}")
 
-set(Torch_DIR /home/gy/devel/utility/libtorch/share/cmake/Torch)
-find_package(Torch REQUIRED)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS} -pthread")
-
-find_package(OpenCV 4)
-
-# required libraries
-find_package(CUDA REQUIRED)
-find_package(SuiteParse REQUIRED)
-find_package(Eigen3 REQUIRED)
-
-find_package(Boost COMPONENTS system thread filesystem chrono serialization date_time timer)
-IF(${Boost_VERSION} GREATER_EQUAL 106500)
-    message("Building with stacktrace support.")
-	set(STACKTRACE_LIBRARIES dl)
-	set(STACKTRACE_DEFINES "-DSTACKTRACE -DBOOST_STACKTRACE_USE_ADDR2LINE")
-ENDIF()
-
-find_package(GTSAM REQUIRED)
-find_package(yaml-cpp REQUIRED)
-find_package(jsoncpp REQUIRED)
-
-find_package(OpenGL REQUIRED)
-find_package(glm REQUIRED)
-find_package(glfw3 REQUIRED)
-
-find_package(realsense2 REQUIRED)
-
-# optional libraries
-find_package(LibZip QUIET)
-find_package(Pangolin 0.2)
-
-
-add_library(simple_knn SHARED
-	${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.cu
-    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.cu
-    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.h)
-
-target_link_libraries(simple_knn "${TORCH_LIBRARIES}")
-
-
-IF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    MESSAGE(Mac OS X specific code)
-    include_directories(/usr/local/include)
-    link_directories(/usr/local/lib)
-ENDIF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-
 
 # flags
-add_definitions("-DENABLE_SSE")
-
-# ignore BOOST deprecated headers
-add_definitions("-DBOOST_ALLOW_DEPRECATED_HEADERS")
-add_definitions("-DBOOST_BIND_GLOBAL_PLACEHOLDERS")
 set(CMAKE_CXX_FLAGS
     "${SSE_FLAGS}"
 )
@@ -94,8 +45,124 @@ if (MSVC)
      set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /EHsc")
 endif (MSVC)
 
-set(DSO_SOURCE_DIR ${PROJECT_SOURCE_DIR}/src/dso)
+add_definitions("-DENABLE_SSE")
 
+
+# Pre-built Libaries
+set(Torch_DIR /home/gy/devel/utility/libtorch/share/cmake/Torch)
+find_package(Torch REQUIRED)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS} -pthread")
+
+find_package(OpenCV 4)
+
+# required
+find_package(CUDA REQUIRED)
+find_package(Eigen3 REQUIRED NO_MODULE)
+find_package(SuiteParse REQUIRED)
+
+find_package(Boost COMPONENTS system thread filesystem chrono serialization date_time timer)
+IF(${Boost_VERSION} GREATER_EQUAL 106500)
+    message("Building with stacktrace support.")
+	set(STACKTRACE_LIBRARIES dl)
+	set(STACKTRACE_DEFINES "-DSTACKTRACE -DBOOST_STACKTRACE_USE_ADDR2LINE")
+ENDIF()
+# ignore BOOST deprecated headers
+add_definitions("-DBOOST_ALLOW_DEPRECATED_HEADERS")
+add_definitions("-DBOOST_BIND_GLOBAL_PLACEHOLDERS")
+
+if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin") # OSX
+    set(BOOST_THREAD_LIBRARY boost_thread-mt)
+else()
+    set(BOOST_THREAD_LIBRARY boost_thread)
+endif()
+
+find_package(GTSAM REQUIRED)
+
+find_package(yaml-cpp REQUIRED)
+find_package(jsoncpp REQUIRED)
+
+find_package(OpenGL REQUIRED)
+find_package(glm REQUIRED)
+find_package(glfw3 REQUIRED)
+
+find_package(realsense2 REQUIRED)
+
+# optional
+find_package(LibZip QUIET)
+find_package(Pangolin 0.2)
+
+
+# Includes
+include_directories(
+  ${PROJECT_SOURCE_DIR}/src
+  ${PROJECT_SOURCE_DIR}/src/dso
+  ${PROJECT_SOURCE_DIR}/thirdparty/Sophus
+  ${PROJECT_SOURCE_DIR}/thirdparty/sse2neon
+  ${EIGEN3_INCLUDE_DIR}
+  ${GTSAM_INCLUDE_DIR}
+  ${OPENGL_INCLUDE_DIR}
+) 
+
+IF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+    MESSAGE(Mac OS X specific code)
+    include_directories(/usr/local/include)
+    link_directories(/usr/local/lib)
+ENDIF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+
+
+# Compiled Libaries
+# simple_knn
+add_library(simple_knn SHARED
+	${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.cu
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/simple_knn.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.cu
+    ${PROJECT_SOURCE_DIR}/thirdparty/simple-knn/spatial.h)
+
+target_link_libraries(simple_knn "${TORCH_LIBRARIES}")
+
+# 3DGS cuda differentiable rasterizer
+add_library(cuda_rasterizer SHARED
+    cuda_rasterizer/auxiliary.h
+    cuda_rasterizer/backward.cu
+    cuda_rasterizer/backward.h
+    cuda_rasterizer/config.h
+    cuda_rasterizer/forward.cu
+    cuda_rasterizer/forward.h
+    cuda_rasterizer/operate_points.h
+    cuda_rasterizer/rasterizer.h
+    cuda_rasterizer/rasterizer_impl.cu
+    cuda_rasterizer/rasterizer_impl.h)
+set_target_properties(cuda_rasterizer PROPERTIES CUDA_ARCHITECTURES "75;86")
+# target_compile_features(cuda_rasterizer PUBLIC cxx_std_17)
+target_include_directories(cuda_rasterizer PRIVATE
+    ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+target_link_libraries(cuda_rasterizer
+    glm::glm
+    "${TORCH_LIBRARIES}"
+	Eigen3::Eigen)
+
+# 3DGS GUI
+add_library(imgui SHARED
+	${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imconfig.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_demo.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_draw.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_impl_glfw.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_impl_glfw.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_impl_opengl3_loader.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_impl_opengl3.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_impl_opengl3.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_internal.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_tables.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui_widgets.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui.cpp
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imgui.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imstb_rectpack.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imstb_textedit.h
+    ${PROJECT_SOURCE_DIR}/thirdparty/viewer//imgui/imstb_truetype.h)
+target_link_libraries(imgui glfw OpenGL::GL)
+
+
+set(DSO_SOURCE_DIR ${PROJECT_SOURCE_DIR}/src/dso)
 
 # DSO Source files
 set(dso_SOURCE_FILES
@@ -154,16 +221,6 @@ set(dmvio_SOURCE_FILES
 		)
 
 
-include_directories(
-  ${PROJECT_SOURCE_DIR}/src
-  ${PROJECT_SOURCE_DIR}/src/dso
-  ${PROJECT_SOURCE_DIR}/thirdparty/Sophus
-  ${PROJECT_SOURCE_DIR}/thirdparty/sse2neon
-  ${EIGEN3_INCLUDE_DIR}
-  ${GTSAM_INCLUDE_DIR}
-) 
-
-
 # decide if we have pangolin
 if (Pangolin_FOUND)
 	message ("OPENCV Directory: ${OpenCV_DIR}")
@@ -212,13 +269,6 @@ endif()
 # compile main library.
 include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_INCLUDE_DIR})
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
-
-
-if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin") # OSX
-    set(BOOST_THREAD_LIBRARY boost_thread-mt)
-else()
-    set(BOOST_THREAD_LIBRARY boost_thread)
-endif()
 
 
 # build main executable (only if we have both OpenCV and Pangolin)
