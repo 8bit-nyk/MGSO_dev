@@ -16,7 +16,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "include/stereo_vision.h"
+#include "3DGS/include/stereo_vision.h"
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -33,8 +33,8 @@
 #include <cooperative_groups/reduce.h>
 namespace cg = cooperative_groups;
 
-#include "cuda_rasterizer/operate_points.h"
-#include "cuda_rasterizer/stereo_vision.h"
+#include "../cuda_rasterizer/operate_points.h"
+#include "../cuda_rasterizer/stereo_vision.h"
 
 __global__ void search_neighborhood_to_estimate_depth_and_reproject_pinhole(
     int N,
@@ -109,37 +109,6 @@ __global__ void search_neighborhood_to_estimate_depth_and_reproject_pinhole(
     else {
         point3D_result[ptidx + 2] = -1.0f;
     }
-}
-
-torch::Tensor reprojectDepthPinhole(
-    torch::Tensor& depth,
-    torch::Tensor& mask,
-    std::vector<float>& intr,
-    int width)
-{
-    if (depth.ndimension() != 1) {
-        AT_ERROR("points must have dimensions (num_points)");
-    }
-
-    const int P = depth.size(0);
-    torch::Tensor points;
-
-    if(P != 0) {
-        points = torch::zeros({P, 3}, depth.options());
-
-        float fx = intr[0];
-        float fy = intr[1];
-        float cx = intr[2];
-        float cy = intr[3];
-
-        reproject_depths_pinhole<<<(P + 255) / 256, 256>>>(
-            P, width, fx, fy, cx, cy,
-            depth.contiguous().data_ptr<float>(),
-            mask.contiguous().data_ptr<bool>(),
-            points.contiguous().data_ptr<float>());
-    }
-
-    return points;
 }
 
 /**

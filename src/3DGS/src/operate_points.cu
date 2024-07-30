@@ -33,7 +33,7 @@
 #include <cooperative_groups/reduce.h>
 namespace cg = cooperative_groups;
 
-#include "cuda_rasterizer/operate_points.h"
+#include "../cuda_rasterizer/operate_points.h"
 
 __global__ void transform_points(
     int P,

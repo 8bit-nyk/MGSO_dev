@@ -149,7 +149,7 @@ GaussianMapper::GaussianMapper(
             );
 
             // Undistortion
-            if (this->sensor_type_ == MONOCULAR || this->sensor_type_ == RGBD)
+            if (this->sensor_type_ == MONOCULAR)
                 undistort_params.dist_coeff_.copyTo(camera.dist_coeff_);
 
             camera.initUndistortRectifyMapAndMask(K, SLAM_im_size, K_new, true);

@@ -21,6 +21,7 @@ namespace GS
     public:
         enum OprType{
             LocalMappingBA = 1,
+            ScaleRefinement = 2
         };
 
     private:
