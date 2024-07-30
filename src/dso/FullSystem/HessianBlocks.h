@@ -500,6 +500,9 @@ struct Point
 
 		float u,v;
 
+		// Retrival flag, ever retrived by Gaussian Mapping
+    	bool mbRetrived;
+
 		inline Eigen::Vector3f getColourRGB()
 		{
 			Eigen::Vector3f outColour = Eigen::Vector3f::Zero();
@@ -520,6 +523,16 @@ struct Point
 			}
 
 			return outColour;
+		}
+
+		void setRetrived(const bool retrived)
+		{
+			this->mbRetrived = retrived;
+		}
+
+   		bool isRetrived()
+		{
+			return this->mbRetrived;
 		}
 
 		virtual Eigen::Vector3d getWorldPosition(float fxi, float fyi, float cxi, float cyi, SE3 camToWorld) = 0;

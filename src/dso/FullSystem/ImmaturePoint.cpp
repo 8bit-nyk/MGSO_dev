@@ -94,6 +94,7 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
 
 	idepth_GT=0;
 	quality=10000;
+	mbRetrived = false;
 }
 
 /**

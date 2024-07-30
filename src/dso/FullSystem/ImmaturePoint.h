@@ -160,6 +160,7 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 			lastHdd = tr->lastHdd;
 			lastbd = tr->lastbd;
 			currentIdepth = tr->currentIdepth;
+			mbRetrived = rawpoint->mbRetrived;
 
 			numGoodRes = tr->numGoodRes;
 			

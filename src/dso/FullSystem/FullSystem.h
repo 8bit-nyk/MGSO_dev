@@ -30,6 +30,7 @@
 
 #include <deque>
 #include "util/NumType.h"
+#include "util/globalFuncs.h"
 #include "util/globalCalib.h"
 #include "vector"
  
@@ -258,6 +259,11 @@ private:
 	void activatePointsMT_ReductorDense(std::vector<ImmaturePointHessian*>* optimized,std::vector<ImmaturePoint*>* toOptimize,int min, int max, Vec10* stats, int tid);
 	void optimizeDensePointsMT_Reductor(std::vector<ImmaturePointHessian*>* toOptimize, int min, int max, Vec10* stats, int tid);
 	void applyRes_Reductor(bool copyJacobians, int min, int max, Vec10* stats, int tid);
+	std::unordered_set<unsigned long> GetCurrentKeyFrameIds();
+	void pushMappingOperation(GS::MappingOperation opr);
+    GS::MappingOperation getAndPopMappingOperation();
+    bool hasMappingOperation();
+    void clearMappingOperation();
 
 	void printOptRes(const Vec3 &res, double resL, double resM, double resPrior, double LExact, float a, float b);
 
@@ -317,6 +323,10 @@ private:
 
 	EnergyFunctional* ef;
 	IndexThreadReduce<Vec10> treadReduce;
+
+	// ================== for Gaussian Splatting ===============
+	boost::mutex GSMapMutex;
+	std::queue<GS::MappingOperation> mqMappingOperations;
 
 	float* selectionMap;
 	float* selectionMapDense;

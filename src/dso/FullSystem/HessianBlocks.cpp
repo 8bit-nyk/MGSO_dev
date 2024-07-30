@@ -47,7 +47,8 @@ globalSettings(globalSettings_)
 	point_id = totalInstantCounter;
 	totalInstantCounter++;
 	host = rawPoint->host; // host frame
-	hasDepthPrior=false;
+	hasDepthPrior = false;
+	mbRetrived = rawPoint->mbRetrived;
 
 	idepth_hessian=0;
 	maxRelBaseline=0;

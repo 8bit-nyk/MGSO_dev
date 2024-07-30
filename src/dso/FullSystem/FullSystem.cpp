@@ -35,33 +35,32 @@
 #include "FullSystem/FullSystem.h"
 
 #include "stdio.h"
-#include "util/globalFuncs.h"
+
 #include <Eigen/LU>
-#include <algorithm>
-#include "IOWrapper/ImageDisplay.h"
-#include "util/globalCalib.h"
 #include <Eigen/SVD>
 #include <Eigen/Eigenvalues>
+
 #include "FullSystem/PixelSelector.h"
 #include "FullSystem/PixelSelector2.h"
 #include "FullSystem/ResidualProjections.h"
 #include "FullSystem/ImmaturePoint.h"
-
 #include "FullSystem/CoarseTracker.h"
 #include "FullSystem/CoarseInitializer.h"
 
 #include "OptimizationBackend/EnergyFunctional.h"
 #include "OptimizationBackend/EnergyFunctionalStructs.h"
 
+#include "IOWrapper/ImageDisplay.h"
 #include "IOWrapper/Output3DWrapper.h"
-#include "util/ImageAndExposure.h"
-#include <cmath>
 
+#include "util/ImageAndExposure.h"
 #include "util/TimeMeasurement.h"
+
 #include "GTSAMIntegration/ExtUtils.h"
 
 #include <iterator>
-
+#include <cmath>
+#include <algorithm>
 
 using dmvio::GravityInitializer;
 
@@ -2139,6 +2138,52 @@ void FullSystem::setPrecalcValues()
 			fh->targetPrecalc[i].set(fh, frameHessians[i], &Hcalib);
 	}
 	ef->setDeltaF(&Hcalib);
+}
+
+
+/**
+ * @brief Gets current keyframe ids in an unordered set
+ * 
+ * @return std::unordered_set<unsigned long> 
+ */
+std::unordered_set<unsigned long> FullSystem::GetCurrentKeyFrameIds()
+{
+    boost::unique_lock<boost::mutex> lock(mapMutex);
+
+    std::unordered_set<unsigned long> usulKeyFrameIds;
+    usulKeyFrameIds.rehash(frameHessians.size());
+    usulKeyFrameIds.reserve(frameHessians.size());
+
+    for (const FrameHessian* pKF : frameHessians)
+        usulKeyFrameIds.insert(pKF->frameID);
+    return usulKeyFrameIds;
+}
+
+void FullSystem::pushMappingOperation(GS::MappingOperation opr)
+{
+    std::unique_lock<boost::mutex> lock(GSMapMutex);
+    this->mqMappingOperations.push(opr);
+}
+
+GS::MappingOperation FullSystem::getAndPopMappingOperation()
+{
+    std::unique_lock<boost::mutex> lock(GSMapMutex);
+    GS::MappingOperation opr = this->mqMappingOperations.front();
+    mqMappingOperations.pop();
+    return opr;
+}
+
+bool FullSystem::hasMappingOperation()
+{
+    std::unique_lock<boost::mutex> lock(GSMapMutex);
+    return !mqMappingOperations.empty();
+}
+
+void FullSystem::clearMappingOperation()
+{
+    std::unique_lock<boost::mutex> lock(GSMapMutex);
+    while (!mqMappingOperations.empty())
+        mqMappingOperations.pop();
 }
 
 }
