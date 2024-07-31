@@ -94,13 +94,14 @@ find_package(Pangolin 0.2)
 
 # Includes
 include_directories(
-  ${PROJECT_SOURCE_DIR}/src
-  ${PROJECT_SOURCE_DIR}/src/dso
-  ${PROJECT_SOURCE_DIR}/thirdparty/Sophus
-  ${PROJECT_SOURCE_DIR}/thirdparty/sse2neon
-  ${EIGEN3_INCLUDE_DIR}
-  ${GTSAM_INCLUDE_DIR}
-  ${OPENGL_INCLUDE_DIR}
+	${PROJECT_SOURCE_DIR}
+	${PROJECT_SOURCE_DIR}/src
+	${PROJECT_SOURCE_DIR}/src/dso
+	${PROJECT_SOURCE_DIR}/thirdparty/Sophus
+	${PROJECT_SOURCE_DIR}/thirdparty/sse2neon
+	${EIGEN3_INCLUDE_DIR}
+	${GTSAM_INCLUDE_DIR}
+	${OPENGL_INCLUDE_DIR}
 ) 
 
 IF(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
@@ -122,12 +123,12 @@ target_link_libraries(simple_knn "${TORCH_LIBRARIES}")
 
 # 3DGS cuda differentiable rasterizer
 add_library(cuda_rasterizer SHARED
-	src/3DGS/include/operate_points.h
-	src/3DGS/src/operate_points.cu
-	src/3DGS/include/rasterize_points.h
-	src/3DGS/src/rasterize_points.cu
-	src/3DGS/include/stereo_vision.h
-	src/3DGS/src/stereo_vision.cu
+	3DGS/include/operate_points.h
+	3DGS/src/operate_points.cu
+	3DGS/include/rasterize_points.h
+	3DGS/src/rasterize_points.cu
+	3DGS/include/stereo_vision.h
+	3DGS/src/stereo_vision.cu
     cuda_rasterizer/auxiliary.h
     cuda_rasterizer/backward.cu
     cuda_rasterizer/backward.h
@@ -280,11 +281,9 @@ add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_
 # build main executable (only if we have both OpenCV and Pangolin)
 if (OpenCV_FOUND AND Pangolin_FOUND)
 	message("--- compiling dmvio_dataset.")
-	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/src/main_dmvio_dataset.cpp)
+	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_dataset.cpp)
 	set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
     target_link_libraries(dmvio_dataset dmvio ${DMVIO_LINKED_LIBRARIES})
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()
-
-add_subdirectory(test)
