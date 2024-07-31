@@ -254,7 +254,7 @@ add_library(gaussian_mapper SHARED
 		3DGS/src/gaussian_renderer.cpp
 		3DGS/src/gaussian_scene.cpp
 		3DGS/src/gaussian_trainer.cpp)
-	target_link_libraries(gaussian_mapper
+target_link_libraries(gaussian_mapper
 		${OpenCV_LIBRARIES}
 		jsoncpp_lib
 		"${TORCH_LIBRARIES}"
@@ -319,14 +319,13 @@ include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_IN
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
 add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
 
-target_link_libraries(GSI ${DMVIO_LINKED_LIBRARIES})
-target_link_libraries(dmvio GSI ${DMVIO_LINKED_LIBRARIES})
+target_link_libraries(GSI dmvio ${DMVIO_LINKED_LIBRARIES})
 
 # build main executable (only if we have both OpenCV and Pangolin)
 if (OpenCV_FOUND AND Pangolin_FOUND)
 	message("--- compiling dmvio_dataset.")
 	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_dataset.cpp)
-    target_link_libraries(dmvio_dataset PRIVATE dmvio GSI ${DMVIO_LINKED_LIBRARIES})
+    target_link_libraries(dmvio_dataset PRIVATE GSI)
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()
