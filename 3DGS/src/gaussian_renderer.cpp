@@ -13,7 +13,7 @@
  * as part of Photo-SLAM.
  */
 
-#include "include/gaussian_renderer.h"
+#include "3DGS/include/gaussian_renderer.h"
 
 /**
  * @brief 

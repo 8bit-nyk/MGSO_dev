@@ -24,10 +24,10 @@
 #include <torch/torch.h>
 #include <c10/cuda/CUDACachingAllocator.h>
 
-#include "ORB-SLAM3/Thirdparty/Sophus/sophus/se3.hpp"
+#include "thirdparty/Sophus/sophus/se3.hpp"
 
-#include "third_party/simple-knn/spatial.h"
-#include "third_party/tinyply/tinyply.h"
+#include "thirdparty/simple-knn/spatial.h"
+#include "thirdparty/tinyply/tinyply.h"
 #include "types.h"
 #include "point3d.h"
 #include "operate_points.h"

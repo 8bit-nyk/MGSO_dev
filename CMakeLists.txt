@@ -95,8 +95,8 @@ find_package(Pangolin 0.2)
 # Includes
 include_directories(
 	${PROJECT_SOURCE_DIR}
-	${PROJECT_SOURCE_DIR}/src
-	${PROJECT_SOURCE_DIR}/src/dso
+	${PROJECT_SOURCE_DIR}/dmvio
+	${PROJECT_SOURCE_DIR}/dmvio/dso
 	${PROJECT_SOURCE_DIR}/thirdparty/Sophus
 	${PROJECT_SOURCE_DIR}/thirdparty/sse2neon
 	${EIGEN3_INCLUDE_DIR}
@@ -169,7 +169,7 @@ add_library(imgui SHARED
 target_link_libraries(imgui glfw OpenGL::GL)
 
 
-set(DSO_SOURCE_DIR ${PROJECT_SOURCE_DIR}/src/dso)
+set(DSO_SOURCE_DIR ${PROJECT_SOURCE_DIR}/dmvio/dso)
 
 # DSO Source files
 set(dso_SOURCE_FILES
@@ -194,38 +194,73 @@ set(dso_SOURCE_FILES
 		)
 
 set(dmvio_SOURCE_FILES
-		src/IMU/IMUIntegration.cpp
-		src/GTSAMIntegration/Sim3GTSAM.cpp
-        src/IMUInitialization/GravityInitializer.cpp
-		src/IMU/IMUTypes.cpp
-		src/IMU/IMUSettings.cpp
-		src/util/TimeMeasurement.cpp
-		src/util/SettingsUtil.cpp
-		src/GTSAMIntegration/BAGTSAMIntegration.cpp
-		src/IMU/CoarseIMULogic.cpp
-		src/IMU/BAIMULogic.cpp
-		src/GTSAMIntegration/PoseTransformation.cpp
-		src/GTSAMIntegration/Marginalization.cpp
-		src/GTSAMIntegration/PoseTransformationIMU.cpp
-		src/GTSAMIntegration/PoseTransformationFactor.cpp
-        src/IMUInitialization/CoarseIMUInitOptimizer.cpp
-        src/IMUInitialization/IMUInitializer.cpp
-		src/IMU/IMUUtils.cpp
-        src/IMUInitialization/IMUInitSettings.cpp
-		src/GTSAMIntegration/GTSAMUtils.cpp
-		src/GTSAMIntegration/DelayedMarginalization.cpp
-        src/IMUInitialization/PoseGraphBundleAdjustment.cpp
-        src/GTSAMIntegration/FEJValues.cpp
-        src/IMUInitialization/IMUInitializerStates.cpp
-        src/IMUInitialization/IMUInitializerLogic.cpp
-        src/IMUInitialization/IMUInitializerTransitions.cpp
-		src/GTSAMIntegration/AugmentedScatter.cpp
-		src/live/FrameContainer.cpp
-		src/live/IMUInterpolator.cpp
-        src/util/MainSettings.cpp
-        src/live/FrameSkippingStrategy.cpp
-		src/live/DatasetSaver.cpp
+		dmvio/IMU/IMUIntegration.cpp
+		dmvio/GTSAMIntegration/Sim3GTSAM.cpp
+        dmvio/IMUInitialization/GravityInitializer.cpp
+		dmvio/IMU/IMUTypes.cpp
+		dmvio/IMU/IMUSettings.cpp
+		dmvio/util/TimeMeasurement.cpp
+		dmvio/util/SettingsUtil.cpp
+		dmvio/GTSAMIntegration/BAGTSAMIntegration.cpp
+		dmvio/IMU/CoarseIMULogic.cpp
+		dmvio/IMU/BAIMULogic.cpp
+		dmvio/GTSAMIntegration/PoseTransformation.cpp
+		dmvio/GTSAMIntegration/Marginalization.cpp
+		dmvio/GTSAMIntegration/PoseTransformationIMU.cpp
+		dmvio/GTSAMIntegration/PoseTransformationFactor.cpp
+        dmvio/IMUInitialization/CoarseIMUInitOptimizer.cpp
+        dmvio/IMUInitialization/IMUInitializer.cpp
+		dmvio/IMU/IMUUtils.cpp
+        dmvio/IMUInitialization/IMUInitSettings.cpp
+		dmvio/GTSAMIntegration/GTSAMUtils.cpp
+		dmvio/GTSAMIntegration/DelayedMarginalization.cpp
+        dmvio/IMUInitialization/PoseGraphBundleAdjustment.cpp
+        dmvio/GTSAMIntegration/FEJValues.cpp
+        dmvio/IMUInitialization/IMUInitializerStates.cpp
+        dmvio/IMUInitialization/IMUInitializerLogic.cpp
+        dmvio/IMUInitialization/IMUInitializerTransitions.cpp
+		dmvio/GTSAMIntegration/AugmentedScatter.cpp
+		dmvio/live/FrameContainer.cpp
+		dmvio/live/IMUInterpolator.cpp
+        dmvio/util/MainSettings.cpp
+        dmvio/live/FrameSkippingStrategy.cpp
+		dmvio/live/DatasetSaver.cpp
 		)
+
+add_library(gaussian_mapper SHARED
+		thirdparty/tinyply/tinyply.h
+		thirdparty/tinyply/tinyply.cpp
+		3DGS/include/gaussian_keyframe.h
+		3DGS/include/gaussian_model.h
+		3DGS/include/gaussian_parameters.h
+		3DGS/include/gaussian_rasterizer.h
+		3DGS/include/gaussian_renderer.h
+		3DGS/include/gaussian_scene.h
+		3DGS/include/gaussian_trainer.h
+		3DGS/include/general_utils.h
+		3DGS/include/graphics_utils.h
+		3DGS/include/loss_utils.h
+		3DGS/include/sh_utils.h
+		3DGS/include/tensor_utils.h
+		3DGS/include/camera.h
+		3DGS/include/point_cloud.h
+		3DGS/include/point2d.h
+		3DGS/include/point3d.h
+		3DGS/include/types.h
+		3DGS/src/gaussian_keyframe.cpp
+		3DGS/src/gaussian_model.cpp
+		3DGS/src/gaussian_parameters.cpp
+		3DGS/src/gaussian_rasterizer.cpp
+		3DGS/src/gaussian_renderer.cpp
+		3DGS/src/gaussian_scene.cpp
+		3DGS/src/gaussian_trainer.cpp)
+	target_link_libraries(gaussian_mapper
+		${OpenCV_LIBRARIES}
+		jsoncpp_lib
+		"${TORCH_LIBRARIES}"
+		Eigen3::Eigen
+		simple_knn
+		cuda_rasterizer)
 
 
 # decide if we have pangolin

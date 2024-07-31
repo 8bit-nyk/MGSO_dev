@@ -13,7 +13,7 @@
  * as part of Photo-SLAM.
  */
 
-#include "include/gaussian_parameters.h"
+#include "3DGS/include/gaussian_parameters.h"
 
 GaussianModelParams::GaussianModelParams(
     std::filesystem::path source_path,

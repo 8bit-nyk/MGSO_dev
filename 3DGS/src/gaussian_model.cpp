@@ -13,7 +13,7 @@
  * as part of Photo-SLAM.
  */
 
-#include "include/gaussian_model.h"
+#include "3DGS/include/gaussian_model.h"
 
 GaussianModel::GaussianModel(const int sh_degree)
     : active_sh_degree_(0), spatial_lr_scale_(0.0),

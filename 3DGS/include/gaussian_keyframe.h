@@ -24,7 +24,7 @@
 #include <opencv2/opencv.hpp>
 #include <Eigen/Geometry>
 
-#include "ORB-SLAM3/Thirdparty/Sophus/sophus/se3.hpp"
+#include "thirdparty/Sophus/sophus/se3.hpp"
 
 #include "types.h"
 #include "camera.h"

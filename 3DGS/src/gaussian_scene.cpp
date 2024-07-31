@@ -16,7 +16,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "include/gaussian_scene.h"
+#include "3DGS/include/gaussian_scene.h"
 
 GaussianScene::GaussianScene(
     GaussianModelParams& args,

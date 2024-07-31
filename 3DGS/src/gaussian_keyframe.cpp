@@ -16,7 +16,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "include/gaussian_keyframe.h"
+#include "3DGS/include/gaussian_keyframe.h"
 
 void GaussianKeyframe::setPose(
     const double qw,

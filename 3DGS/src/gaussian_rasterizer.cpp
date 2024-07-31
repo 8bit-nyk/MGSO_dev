@@ -13,7 +13,7 @@
  * as part of Photo-SLAM.
  */
 
-#include "include/gaussian_rasterizer.h"
+#include "3DGS/include/gaussian_rasterizer.h"
 
 torch::Tensor
 GaussianRasterizer::markVisibleGaussians(
