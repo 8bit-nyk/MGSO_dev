@@ -55,6 +55,8 @@
 #include "IOWrapper/Pangolin/PangolinDSOViewer.h"
 #include "IOWrapper/OutputWrapper/SampleOutputWrapper.h"
 
+#include "3DGSIntegration/gaussian_mapper.h"
+
 #include <cxxopts.hpp>
 
 // #define COLMAP

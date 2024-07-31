@@ -262,6 +262,10 @@ add_library(gaussian_mapper SHARED
 		simple_knn
 		cuda_rasterizer)
 
+set(3DGS_Integration_SOURCE_FILES
+		3DGSIntegration/gaussian_mapper.h
+		3DGSIntegration/gaussian_mapper.cpp)
+
 
 # decide if we have pangolin
 if (Pangolin_FOUND)
@@ -309,16 +313,20 @@ else()
 endif()
 
 # compile main library.
+set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES} gaussian_mapper)
+
 include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_INCLUDE_DIR})
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
+add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
 
+target_link_libraries(GSI ${DMVIO_LINKED_LIBRARIES})
+target_link_libraries(dmvio GSI ${DMVIO_LINKED_LIBRARIES})
 
 # build main executable (only if we have both OpenCV and Pangolin)
 if (OpenCV_FOUND AND Pangolin_FOUND)
 	message("--- compiling dmvio_dataset.")
 	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_dataset.cpp)
-	set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
-    target_link_libraries(dmvio_dataset dmvio ${DMVIO_LINKED_LIBRARIES})
+    target_link_libraries(dmvio_dataset PRIVATE dmvio GSI ${DMVIO_LINKED_LIBRARIES})
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()
