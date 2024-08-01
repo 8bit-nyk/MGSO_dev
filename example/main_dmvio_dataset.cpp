@@ -103,7 +103,7 @@ void exitThread()
 
 
 
-void run(ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
+void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
 {
     // Handle Settings
     if(globalSettings.setting_photometricCalibration > 0 && reader->getPhotometricGamma() == 0)
@@ -134,11 +134,6 @@ void run(ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
         std::cout << "Using setting_minFramesBetweenKeyframes=" << globalSettings.setting_minFramesBetweenKeyframes
                   << " because of non-realtime mode." << std::endl;
     }
-
-    // Create system
-    std::shared_ptr<FullSystem> fullSystem;
-    fullSystem = std::make_shared<FullSystem>(linearizeOperation, globalCalib, imuCalibration, imuSettings, globalSettings);
-    fullSystem->setGammaFunction(reader->getPhotometricGamma());
 
     // Set GUI
     if(viewer != 0)
@@ -455,6 +450,13 @@ int main(int argc, char** argv)
     reader->loadIMUData(imuFile);
     reader->setGlobalCalibration(globalCalib, globalSettings.pyrLevelsUsed);
 
+
+    // Create system
+    std::shared_ptr<FullSystem> fullSystem;
+    fullSystem = std::make_shared<FullSystem>((mainSettings.playbackSpeed == 0), globalCalib, imuCalibration, imuSettings, globalSettings);
+    fullSystem->setGammaFunction(reader->getPhotometricGamma());
+
+
     // Main operationing loop
     if(!globalSettings.setting_disableAllDisplay)
     {
@@ -462,7 +464,7 @@ int main(int argc, char** argv)
                                                                           nullptr);
 
         // THIS IS WHERE THE MAIN THREAD IS RUN
-        boost::thread runThread = boost::thread(boost::bind(run, reader, viewer));
+        boost::thread runThread = boost::thread(boost::bind(run, fullSystem, reader, viewer));
 
         // THIS IS WHERE THE VIEWER IS STARTED
         viewer->run();
@@ -474,9 +476,9 @@ int main(int argc, char** argv)
     }else
     {
          // THIS IS WHERE THE MAIN THREAD IS RUN
-        run(reader, 0);
+        run(fullSystem, reader, 0);
     }
 
-
+    fullSystem.reset();
     return 0;
 }
