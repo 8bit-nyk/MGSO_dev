@@ -60,8 +60,6 @@ public:
 
 	EFResidual* efResidual;
 
-	static int instanceCounter;
-
 
 	int wG0;
 	int hG0;

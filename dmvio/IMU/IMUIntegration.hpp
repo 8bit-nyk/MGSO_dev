@@ -171,8 +171,12 @@ public:
     double getCoarseScale();
 
 private:
+    void setDefault();
+    void resetClasses();
+
     IMUCalibration imuCalibration;
     IMUSettings& imuSettings;
+    dso::CalibHessian* HCalib;
 
     bool linearizeOperation;
 
@@ -185,7 +189,7 @@ private:
     bool preparedKFCreated;
 
     // Changed (only) in the coarse tracker's thread.
-    bool imuDataPreintegrated = false;
+    bool imuDataPreintegrated;
 
     IMUData lastIMUData;
 

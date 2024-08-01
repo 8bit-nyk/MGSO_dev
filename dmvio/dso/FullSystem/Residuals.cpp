@@ -51,13 +51,12 @@
 
 namespace dso
 {
-int PointFrameResidual::instanceCounter = 0;
 long runningResID=0;
 
 
-PointFrameResidual::PointFrameResidual(){assert(false); instanceCounter++; globalSettings = nullptr;}
+PointFrameResidual::PointFrameResidual(){assert(false); globalSettings = nullptr;}
 
-PointFrameResidual::~PointFrameResidual(){assert(efResidual==0); instanceCounter--; delete J;}
+PointFrameResidual::~PointFrameResidual(){assert(efResidual==0); delete J;}
 
 /**
  * @brief Construct a new Point Frame Residual:: Point Frame Residual object
@@ -78,7 +77,6 @@ PointFrameResidual::PointFrameResidual(Global_Calib* globalCalib_, PointHessian*
 	wG0 = globalCalib->wG[0];
 	hG0 = globalCalib->hG[0];
 	efResidual=0;
-	instanceCounter++;
 	resetOOB();
 	J = new RawResidualJacobian();
 	assert(((long)J)%16==0);

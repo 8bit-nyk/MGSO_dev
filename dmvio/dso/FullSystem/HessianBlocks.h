@@ -86,7 +86,7 @@ struct FrameFramePrecalc
 {
 	EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 	// Static values
-	static int instanceCounter;
+	
 	FrameHessian* host;			// defines row
 	FrameHessian* target;		// defines column
 

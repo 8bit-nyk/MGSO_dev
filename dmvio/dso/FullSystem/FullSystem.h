@@ -74,6 +74,7 @@ class CoarseDistanceMap;
 
 class EnergyFunctional;
 
+
 template<typename T> inline void deleteOut(std::vector<T*> &v, const int i)
 {
 	delete v[i];
@@ -155,12 +156,13 @@ struct PC_output
 class FullSystem {
 public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-	FullSystem(bool linearizeOperationPassed, 
-				dso::Global_Calib& globalCalib,
-				const dmvio::IMUCalibration& imuCalibration,
-               dmvio::IMUSettings& imuSettings,
-			   GlobalSettings& globalSettings_);
+	FullSystem(	bool linearizeOperationPassed, 
+				dso::Global_Calib& globalCalib_,
+				dmvio::IMUCalibration& imuCalibration_,
+                dmvio::IMUSettings& imuSettings_,
+			    GlobalSettings& globalSettings_);
 	virtual ~FullSystem();
+	void fullReset();
 
 	// adds a new frame, and creates point & residual structs.
     void addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData* imuData, dmvio::GTData* gtData);
@@ -199,14 +201,17 @@ public:
 private:
 	GlobalSettings& globalSettings;
 	Global_Calib& globalCalib;
+	dmvio::IMUCalibration& imuCalibration;
+	dmvio::IMUSettings& imuSettings;
 
-    dmvio::IMUIntegration imuIntegration;
-    bool imuUsedBefore = false;
+	void setDefaults();
+	void setClasses();
+
+    std::shared_ptr<dmvio::IMUIntegration> imuIntegration;
+    bool imuUsedBefore;
     dmvio::BAGTSAMIntegration* baIntegration = nullptr;
 
 public:
-	dmvio::IMUIntegration &getImuIntegration();
-
 	Sophus::SE3d firstPose; // contains transform from first to world.
 
 private:
@@ -214,7 +219,7 @@ private:
 
     dmvio::GravityInitializer gravityInit;
 
-    double framesBetweenKFsRest = 0.0;
+    double framesBetweenKFsRest;
 
     // opt single point
 	PointHessian* optimizeImmaturePoint(ImmaturePoint* point, int minObs, ImmaturePointTemporaryHessian* imh);
@@ -291,7 +296,6 @@ private:
 	std::ofstream* DiagonalLog;
 	std::ofstream* variancesLog;
 	std::ofstream* nullspacesLog;
-
 	std::ofstream* coarseTrackingLog;
 
 	// statistics
@@ -321,13 +325,14 @@ private:
 	std::unordered_map<unsigned long, PC_output> allMargPointsHistory;
 	std::vector<PC_output> allDensePointsHistory;
 
-	EnergyFunctional* ef;
+	std::unique_ptr<EnergyFunctional> ef;
 	IndexThreadReduce<Vec10> treadReduce;
 
 	// ================== for Gaussian Splatting ===============
 	boost::mutex GSMapMutex;
 	std::queue<GS::MappingOperation> mqMappingOperations;
 
+	// ================== for Pixel Select ===============
 	float* selectionMap;
 	float* selectionMapDense;
 	std::unique_ptr<PixelSelector> pixelSelector;
@@ -336,7 +341,7 @@ private:
 	std::unique_ptr<CoarseDistanceMap> coarseDistanceMapDense;
 
 	std::vector<FrameHessian*> frameHessians;			// ONLY changed in marginalizeFrame and addFrame.
-	std::vector<PointFrameResidual*> activeResiduals;
+	std::vector<PointFrameResidual*> activeResiduals;	// esiduals of the point hessians
 	float currentMinActDist;
 	float IMenergyTH;
 
@@ -344,8 +349,8 @@ private:
 
 	// mutex etc. for tracker exchange.
 	boost::mutex coarseTrackerSwapMutex;			// if tracker sees that there is a new reference, tracker locks [coarseTrackerSwapMutex] and swaps the two.
-	CoarseTracker* coarseTracker_forNewKF;			// set as as reference. protected by [coarseTrackerSwapMutex].
-	CoarseTracker* coarseTracker;					// always used to track new frames. protected by [trackMutex].
+	std::unique_ptr<CoarseTracker> coarseTracker_forNewKF;			// set as as reference. protected by [coarseTrackerSwapMutex].
+	std::unique_ptr<CoarseTracker> coarseTracker;					// always used to track new frames. protected by [trackMutex].
 	float minIdJetVisTracker, maxIdJetVisTracker;
 	float minIdJetVisDebug, maxIdJetVisDebug;
 

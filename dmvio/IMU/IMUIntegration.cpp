@@ -38,13 +38,13 @@ using namespace dmvio;
 using std::cout;
 using std::endl;
 
-IMUIntegration::IMUIntegration(dso::CalibHessian* HCalib, const IMUCalibration& imuCalibrationPassed,
-                               IMUSettings& imuSettingsPassed, bool linearizeOperationPassed)
-        : linearizeOperation(linearizeOperationPassed), preparedKeyframe(-1), preparedKFCreated(false),
-          imuCalibration(imuCalibrationPassed), imuSettings(imuSettingsPassed)
+void IMUIntegration::setDefault()
 {
-    setting_useIMU = imuSettingsPassed.setting_useIMU;
-    setting_useGTSAMIntegration = setting_useIMU;
+    preparedKeyframe = -1;
+    preparedCoarseVel = gtsam::Vector3::Zero();
+    preparedKFCreated = false;
+
+    imuDataPreintegrated = false;
 
     // Create preintegrationParams
     double accelVar = imuCalibration.accel_sigma * imuCalibration.accel_sigma;
@@ -52,12 +52,24 @@ IMUIntegration::IMUIntegration(dso::CalibHessian* HCalib, const IMUCalibration& 
     double integrationVar = imuCalibration.integration_sigma * imuCalibration.integration_sigma;
 
     // --------------------------------------------------
-    preintegrationParams.reset(new gtsam::PreintegrationParams(imuCalibrationPassed.gravity));
+    preintegrationParams.reset(new gtsam::PreintegrationParams(imuCalibration.gravity));
     preintegrationParams->setIntegrationCovariance(integrationVar * Eigen::Matrix3d::Identity());
     preintegrationParams->setAccelerometerCovariance(accelVar * Eigen::Matrix3d::Identity());
     preintegrationParams->setGyroscopeCovariance(gyroVar * Eigen::Matrix3d::Identity());
 
+    latestBias = gtsam::imuBias::ConstantBias();
 
+    TS_cam_imu = imuCalibration.T_cam_imu;
+
+    baInitialized = false;
+    coarseInitialized = false;
+    initializedBeforePostOptimization = false;
+
+    lastDSOEnergyTH = 0.0f;
+}
+
+void IMUIntegration::resetClasses()
+{
     // Create Delayed Marginalization Graphs.
     std::unique_ptr<BAGraphs> baGraphs;
     DelayedMarginalizationGraphs* delayedGraphs = new DelayedMarginalizationGraphs(0, BAIMULogic::METRIC_GROUP);
@@ -102,10 +114,20 @@ IMUIntegration::IMUIntegration(dso::CalibHessian* HCalib, const IMUCalibration& 
                                             }));
 
     // --------------------------------------------------
-    TS_cam_imu = imuCalibration.T_cam_imu;
 
     preintegratedBA.reset(new gtsam::PreintegratedImuMeasurements(preintegrationParams));
     preintegratedBACurr.reset(new gtsam::PreintegratedImuMeasurements(preintegrationParams));
+}
+
+IMUIntegration::IMUIntegration(dso::CalibHessian* HCalib_, const IMUCalibration& imuCalibrationPassed,
+                               IMUSettings& imuSettingsPassed, bool linearizeOperationPassed)
+        : HCalib(HCalib_), linearizeOperation(linearizeOperationPassed), imuCalibration(imuCalibrationPassed), imuSettings(imuSettingsPassed)
+{
+    setting_useIMU = imuSettingsPassed.setting_useIMU;
+    setting_useGTSAMIntegration = setting_useIMU;
+
+    setDefault();
+    resetClasses();
 }
 
 // return lastKeyframe to newKeyframe.

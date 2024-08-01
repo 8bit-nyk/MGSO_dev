@@ -423,7 +423,7 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
         {
             // Transform pose to IMU frame.
             // not actually camToFirst any more...
-            camToFirst = Sophus::SE3d(imuIntegration.getTransformDSOToIMU().transformPose(camToWorld.inverse().matrix()));
+            camToFirst = Sophus::SE3d(imuIntegration->getTransformDSOToIMU().transformPose(camToWorld.inverse().matrix()));
         }
 
  		myfile << s->timestamp <<
@@ -467,7 +467,7 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
         {
             // Transform pose to IMU frame.
             // not actually camToFirst any more...
-            camToFirst = Sophus::SE3d(imuIntegration.getTransformDSOToIMU().transformPose(camToWorld.inverse().matrix()));
+            camToFirst = Sophus::SE3d(imuIntegration->getTransformDSOToIMU().transformPose(camToWorld.inverse().matrix()));
         }
 
 		// Convert from CV frame to graphics frame

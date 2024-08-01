@@ -66,6 +66,7 @@
 std::string gtFile = "";
 std::string source = "";
 std::string imuFile = "";
+std::string gaussian_cfg = "";
 
 bool reverse = false;
 int start = 0;
@@ -134,10 +135,9 @@ void run(ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
                   << " because of non-realtime mode." << std::endl;
     }
 
-
     // Create system
-    std::unique_ptr<FullSystem> fullSystem;
-    fullSystem = std::make_unique<FullSystem>(linearizeOperation, globalCalib, imuCalibration, imuSettings, globalSettings);
+    std::shared_ptr<FullSystem> fullSystem;
+    fullSystem = std::make_shared<FullSystem>(linearizeOperation, globalCalib, imuCalibration, imuSettings, globalSettings);
     fullSystem->setGammaFunction(reader->getPhotometricGamma());
 
     // Set GUI
@@ -291,12 +291,9 @@ void run(ImageFolderReader* reader, IOWrap::PangolinDSOViewer* viewer)
             {
                 printf("RESETTING!\n");
                 std::vector<IOWrap::Output3DWrapper*> wraps = fullSystem->outputWrapper;
-                fullSystem.reset();
-                for(IOWrap::Output3DWrapper* ow : wraps) ow->reset();
 
-                fullSystem = std::make_unique<FullSystem>(linearizeOperation, globalCalib, imuCalibration, imuSettings, globalSettings);
-                fullSystem->setGammaFunction(reader->getPhotometricGamma());
-                fullSystem->outputWrapper = wraps;
+                for(IOWrap::Output3DWrapper* ow : wraps) ow->reset();
+                fullSystem->fullReset();
 
                 setting_fullResetRequested = false;
             }
@@ -408,6 +405,7 @@ int main(int argc, char** argv)
     settingsUtil->registerArg("start", start, "s", "Start frame", std::to_string(start));
     settingsUtil->registerArg("end", end, "e", "End frame", std::to_string(end));
     settingsUtil->registerArg("imuFile", imuFile, "i", "Inputted IMU file directory", "");
+    settingsUtil->registerArg("gauss", gaussian_cfg, "a", "Config for 3DGS system", "");
     settingsUtil->registerArg("gtFile", gtFile, "t", "Inputted groundtruth file directory", "");
     settingsUtil->registerArg("sampleoutput", useSampleOutput, "o", "Use custom sample output. Default is pangolin GUI", useSampleOutput ? "1" : "0");
     settingsUtil->registerArg("reverse", reverse, "r", "Reverse frames", reverse ? "1" : "0");

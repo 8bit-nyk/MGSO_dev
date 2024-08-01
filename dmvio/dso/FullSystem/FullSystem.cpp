@@ -76,26 +76,9 @@ unsigned int ImmaturePoint::num_idepth=0;
 
 boost::mutex FrameShell::shellPoseMutex{};
 
-/**
- * @brief Construct a new FullSystem Object
- * 
- * @param linearizeOperationPassed 
- * @param imuCalibration 
- * @param imuSettings 
- */
-FullSystem::FullSystem(bool linearizeOperationPassed, 
-						dso::Global_Calib& globalCalib_,
-						const dmvio::IMUCalibration& imuCalibration,
-                       dmvio::IMUSettings& imuSettings,
-					   GlobalSettings& globalSettings_)
-    : globalSettings(globalSettings_), linearizeOperation(linearizeOperationPassed), 
-	Hcalib(globalCalib_), globalCalib(globalCalib_), 
-	imuIntegration(&Hcalib, imuCalibration, imuSettings, linearizeOperation),
-    secondKeyframeDone(false), gravityInit(imuSettings.numMeasurementsGravityInit, imuCalibration),
-    shellPoseMutex(FrameShell::shellPoseMutex)
-{
-    baIntegration = imuIntegration.getBAGTSAMIntegration().get();
 
+void FullSystem::setDefaults()
+{
 	int retstat =0;
 	if(globalSettings.setting_logStuff)
 	{
@@ -156,19 +139,6 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 
 	assert(retstat!=293847);
 
-	selectionMap = new float[globalCalib.wG[0]*globalCalib.hG[0]];
-	selectionMapDense = new float[globalCalib.wG[0]*globalCalib.hG[0]];
-
-	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings_.pyrLevelsUsed);
-	coarseDistanceMapDense = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings_.pyrLevelsUsed);
-	coarseTracker = new CoarseTracker(globalCalib, imuIntegration, globalSettings_);
-	coarseTracker_forNewKF = new CoarseTracker(globalCalib, imuIntegration, globalSettings_);
-	coarseInitializer = std::make_unique<CoarseInitializer> (globalCalib, globalSettings_);
-	pixelSelector = std::make_unique<PixelSelector> (globalCalib, 
-	globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, globalSettings_);
-	pixelSelectorDense = std::make_unique<PixelSelector> (globalCalib, 
-	globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, globalSettings_);
-
 	statistics_lastNumOptIts=0;
 	statistics_numDroppedPoints=0;
 	statistics_numActivatedPoints=0;
@@ -178,35 +148,128 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	statistics_numForceDroppedResFwd = 0;
 	statistics_numMargResFwd = 0;
 	statistics_numMargResBwd = 0;
+	statistics_lastFineTrackRMSE = 0.0f;
 
 	lastCoarseRMSE.setConstant(100);
 
 	currentMinActDist=2;
 	IMenergyTH = PATTERNNUM*globalSettings.setting_outlierTH;
 	IMenergyTH *= globalSettings.setting_overallEnergyTHWeight*globalSettings.setting_overallEnergyTHWeight;
+
 	initialized=false;
-
-
-	ef = new EnergyFunctional(*baIntegration, globalSettings);
-	ef->red = &this->treadReduce;
-
-
 	isLost=false;
 	initFailed=false;
+	imuUsedBefore = false;
 
 	needNewKFAfter = -1;
 	runMapping=true;
+	needToKetchupMapping = false;
+	secondKeyframeDone = false;
 	lastRefStopID=0;
-
-
-	// MAPPING THREAD IS STARTED HERE
-	mappingThread = boost::thread(&FullSystem::mappingLoop, this);
-
 
 	minIdJetVisDebug = -1;
 	maxIdJetVisDebug = -1;
 	minIdJetVisTracker = -1;
 	maxIdJetVisTracker = -1;
+
+	firstPose = Sophus::SE3d{};
+
+	framesBetweenKFsRest = 0.0f;
+}
+
+void FullSystem::setClasses()
+{
+	memset(selectionMap, 0.0f, sizeof(float) * globalCalib.wG[0]*globalCalib.hG[0]);
+	memset(selectionMapDense, 0.0f, sizeof(float) * globalCalib.wG[0]*globalCalib.hG[0]);
+
+	imuIntegration.reset();
+	imuIntegration = std::make_shared<dmvio::IMUIntegration>(&Hcalib, imuCalibration, imuSettings, linearizeOperation);
+
+	baIntegration = imuIntegration->getBAGTSAMIntegration().get();
+
+	coarseDistanceMap.reset();
+	coarseDistanceMap = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings.pyrLevelsUsed);
+	coarseDistanceMapDense.reset();
+	coarseDistanceMapDense = std::make_unique<CoarseDistanceMap> (globalCalib, globalSettings.pyrLevelsUsed);
+	coarseTracker.reset();
+	coarseTracker = std::make_unique<CoarseTracker> (globalCalib, imuIntegration, globalSettings);
+	coarseTracker_forNewKF.reset();
+	coarseTracker_forNewKF = std::make_unique<CoarseTracker> (globalCalib, imuIntegration, globalSettings);
+	coarseInitializer.reset();
+	coarseInitializer = std::make_unique<CoarseInitializer> (globalCalib, globalSettings);
+	pixelSelector.reset();
+	pixelSelector = std::make_unique<PixelSelector> (globalCalib, globalSettings.setting_minGradHistCut, globalSettings.setting_minGradHistAdd, globalSettings);
+	pixelSelectorDense.reset();
+	pixelSelectorDense = std::make_unique<PixelSelector> (globalCalib, globalSettings.setting_minGradHistCutDense, globalSettings.setting_minGradHistAddDense, globalSettings);
+
+	ef.reset();
+	ef = std::make_unique<EnergyFunctional> (*baIntegration, globalSettings);
+	ef->red = &this->treadReduce;
+}
+
+/**
+ * @brief Construct a new FullSystem Object
+ * 
+ * @param linearizeOperationPassed 
+ * @param imuCalibration 
+ * @param imuSettings 
+ */
+FullSystem::FullSystem(bool linearizeOperationPassed, 
+					   dso::Global_Calib& globalCalib_,
+					   dmvio::IMUCalibration& imuCalibration_,
+                       dmvio::IMUSettings& imuSettings_,
+					   GlobalSettings& globalSettings_)
+    : globalSettings(globalSettings_), linearizeOperation(linearizeOperationPassed), 
+	Hcalib(globalCalib_), globalCalib(globalCalib_), 
+	imuCalibration(imuCalibration_), imuSettings(imuSettings_),
+	gravityInit(imuSettings.numMeasurementsGravityInit, imuCalibration),
+    shellPoseMutex(FrameShell::shellPoseMutex)
+{
+	setDefaults();
+
+	selectionMap = new float[globalCalib.wG[0]*globalCalib.hG[0]];
+	selectionMapDense = new float[globalCalib.wG[0]*globalCalib.hG[0]];
+
+	setClasses();
+
+	// MAPPING THREAD IS STARTED HERE
+	mappingThread = boost::thread(&FullSystem::mappingLoop, this);
+}
+
+void FullSystem::fullReset()
+{
+	blockUntilMappingIsFinished();
+
+	setDefaults();
+	setClasses();
+
+	for(FrameShell* s : allFrameHistory)
+		delete s;
+	allFrameHistory.clear();
+	allKeyFramesHistory.clear();
+	for(FrameHessian* fh : unmappedTrackedFrames)
+		delete fh;
+	unmappedTrackedFrames.clear();
+	for(FrameHessian* fh : frameHessians)
+		delete fh;
+	frameHessians.clear();
+
+	gtPoses.clear();
+	lastCoarseRMSE = Vec5::Zero();
+
+	allMargPointsHistory.clear();
+	allDensePointsHistory.clear();
+
+	mqMappingOperations = std::queue<GS::MappingOperation>();
+
+	allResVec.clear();
+
+	FrameHessian::instanceCounter=0;
+	PointHessian::instanceCounter=0;
+	PointHessian::totalInstantCounter=0;
+	CalibHessian::instanceCounter=0;
+	ImmaturePoint::avg_idepth=0.0f;
+	ImmaturePoint::num_idepth=0;
 }
 
 /**
@@ -236,18 +299,23 @@ FullSystem::~FullSystem()
 
 	for(FrameShell* s : allFrameHistory)
 		delete s;
+	allFrameHistory.clear();
 	for(FrameHessian* fh : unmappedTrackedFrames)
 		delete fh;
+	unmappedTrackedFrames.clear();
 
 	coarseDistanceMap.reset();
 	coarseDistanceMapDense.reset();
-	delete coarseTracker;
-	delete coarseTracker_forNewKF;
+	coarseTracker.reset();
+	coarseTracker_forNewKF.reset();
 	coarseInitializer.reset();
 	pixelSelector.reset();
 	pixelSelectorDense.reset();
+	imuIntegration.reset();
 
-	delete ef;
+	baIntegration = nullptr;
+
+	ef.reset();
 }
 
 void FullSystem::setOriginalCalib(const VecXf &originalCalib, int originalW, int originalH)
@@ -446,7 +514,7 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
         {
 		    trackingGoodRet = true;
         }
-		if(!trackingIsGood && imuIntegration.setting_useIMU)
+		if(!trackingIsGood && imuIntegration->setting_useIMU)
 		{
 			std::cout << "WARNING: Coarse tracker thinks that tracking was not good!" << std::endl;
 
@@ -1009,6 +1077,7 @@ void FullSystem::activatePointsMT()
 
 }
 
+
 void FullSystem::activatePointsOldFirst()
 {
 	assert(false);
@@ -1232,8 +1301,8 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 		    dmvio::TimeMeasurement initMeasure("InitializerFirstFrame");
 
 			coarseInitializer->setFirst(&Hcalib, fh);
-		// imu!: Start calculating gravity
-            if(imuIntegration.setting_useIMU)
+			// imu!: Start calculating gravity
+            if(imuIntegration->setting_useIMU)
             {
                 gravityInit.addMeasure(*imuData, Sophus::SE3d());
             }
@@ -1248,13 +1317,13 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 			bool initDone = coarseInitializer->trackFrame(fh, outputWrapper);
 			
 			// imu!: Add initial data to imu optimization
-			if(imuIntegration.setting_useIMU)
+			if(imuIntegration->setting_useIMU)
 			{
-                imuIntegration.addIMUDataToBA(*imuData);
+                imuIntegration->addIMUDataToBA(*imuData);
 				Sophus::SE3d imuToWorld = gravityInit.addMeasure(*imuData, Sophus::SE3d());
 				if(initDone)
 				{
-					firstPose = imuToWorld * imuIntegration.TS_cam_imu.inverse();
+					firstPose = imuToWorld * imuIntegration->TS_cam_imu.inverse();
 				}
 			}
 
@@ -1263,10 +1332,10 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 				// Use the values from the coarseInitializer to finalize the initialization
                 initializeFromInitializer(fh);
 
-		// imu!: Set GT data
-                if(imuIntegration.setting_useIMU && linearizeOperation)
+				// imu!: Set GT data
+                if(imuIntegration->setting_useIMU && linearizeOperation)
                 {
-                    imuIntegration.setGTData(gtData, fh->shell->id);
+                    imuIntegration->setGTData(gtData, fh->shell->id);
                 }
 
                 lock.unlock();
@@ -1284,8 +1353,8 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 					std::cout << "InitTimeBetweenFrames: " << timeBetweenFrames << std::endl;
 				}
 
-		// imu!: Time between frames cannot be too high or else the imu data will be inaccurate
-                if(timeBetweenFrames > imuIntegration.getImuSettings().maxTimeBetweenInitFrames)
+				// imu!: Time between frames cannot be too high or else the imu data will be inaccurate
+                if(timeBetweenFrames > imuIntegration->getImuSettings().maxTimeBetweenInitFrames)
                 {
                     // Do full reset so that the next frame becomes the first initializer frame.
                     setting_fullResetRequested = true;
@@ -1314,22 +1383,22 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
             dmvio::TimeMeasurement referenceSwapTime("swapTrackingRef");
 
 			boost::unique_lock<boost::mutex> crlock(coarseTrackerSwapMutex);
-			CoarseTracker* tmp = coarseTracker; coarseTracker=coarseTracker_forNewKF; coarseTracker_forNewKF=tmp;
+			coarseTracker.swap(coarseTracker_forNewKF);
 
 			// imu!: Set up the imu optimzation
-			if(imuIntegration.setting_useIMU)
+			if(imuIntegration->setting_useIMU)
 			{
 			    // BA for new keyframe has finished and we have a new tracking reference.
                 if(!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
                 {
                     std::cout << "New ref frame id: " << coarseTracker->refFrameID << " prepared keyframe id: "
-                              << imuIntegration.getPreparedKeyframe() << std::endl;
+                              << imuIntegration->getPreparedKeyframe() << std::endl;
                 }
 
                 lastFrameId = coarseTracker->refFrameID;
 
-				assert(coarseTracker->refFrameID == imuIntegration.getPreparedKeyframe());
-				SE3 lastRefToNewRef = imuIntegration.initCoarseGraph();
+				assert(coarseTracker->refFrameID == imuIntegration->getPreparedKeyframe());
+				SE3 lastRefToNewRef = imuIntegration->initCoarseGraph();
 
 				trackingRefChanged = true;
 			}
@@ -1337,19 +1406,19 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 
         SE3 *referenceToFramePassed = 0;
 
-	// imu!: Add imu data
-        if(imuIntegration.setting_useIMU)
+		// imu!: Add imu data
+        if(imuIntegration->setting_useIMU)
         {
-			SE3 referenceToFrame = imuIntegration.addIMUData(*imuData, fh->shell->id,
+			SE3 referenceToFrame = imuIntegration->addIMUData(*imuData, fh->shell->id,
                                                                 fh->shell->timestamp, trackingRefChanged, lastFrameId);
            
 		    // If initialized we use the prediction from IMU data as initialization for the coarse tracking.
             referenceToFramePassed = &referenceToFrame;
-			if(!imuIntegration.isCoarseInitialized())
+			if(!imuIntegration->isCoarseInitialized())
             {
 			    referenceToFramePassed = nullptr;
             }
-            imuIntegration.addIMUDataToBA(*imuData);
+            imuIntegration->addIMUDataToBA(*imuData);
         }
 
 		// =========================== Do coarse tracking =========================
@@ -1364,7 +1433,7 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 		// Case if tracking failed
 		if(!std::isfinite((double)tres[0]) || !std::isfinite((double)tres[1]) || !std::isfinite((double)tres[2]) || !std::isfinite((double)tres[3]))
         {
-            if(imuIntegration.setting_useIMU)
+            if(imuIntegration->setting_useIMU)
             {
                 // If completely Nan, don't force noKF!
                 forceNoKF = false;
@@ -1419,8 +1488,8 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 		}
 
 		// Do not make keyframe if translation is too low
-		double transNorm = fh->shell->camToTrackingRef.translation().norm() * imuIntegration.getCoarseScale();
-		if(imuIntegration.isCoarseInitialized() && transNorm < globalSettings.setting_forceNoKFTranslationThresh)
+		double transNorm = fh->shell->camToTrackingRef.translation().norm() * imuIntegration->getCoarseScale();
+		if(imuIntegration->isCoarseInitialized() && transNorm < globalSettings.setting_forceNoKFTranslationThresh)
         {
 		    forceNoKF = true;
         }
@@ -1459,15 +1528,14 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
             }
         }
 
-	// imu!: Finish handling the imu data
-        if(imuIntegration.setting_useIMU)
+		// imu!: Finish handling the imu data
+        if(imuIntegration->setting_useIMU)
         {
-            imuIntegration.finishCoarseTracking(*(fh->shell), needToMakeKF);
+            imuIntegration->finishCoarseTracking(*(fh->shell), needToMakeKF);
         }
-
-        if(needToMakeKF && imuIntegration.setting_useIMU && linearizeOperation)
+        if(needToMakeKF && imuIntegration->setting_useIMU && linearizeOperation)
         {
-            imuIntegration.setGTData(gtData, fh->shell->id);
+            imuIntegration->setGTData(gtData, fh->shell->id);
         }
 
         dmvio::TimeMeasurement timeLastStuff("afterCoarseTracking");
@@ -1515,22 +1583,22 @@ void FullSystem::deliverTrackedFrame(FrameHessian* fh, bool needKF)
 	// creates a keyframe nevertheless: if it is the second tracked frame (so it will become the third keyframe in total)
 	// There are also some cases where needKF is true but the mapper does not create a keyframe.
 
-	bool alreadyPreparedKF = imuIntegration.setting_useIMU && imuIntegration.getPreparedKeyframe() != -1 && !linearizeOperation;
+	bool alreadyPreparedKF = imuIntegration->setting_useIMU && imuIntegration->getPreparedKeyframe() != -1 && !linearizeOperation;
 
     if(!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
     {
         std::cout << "Frame history size: " << allFrameHistory.size() << std::endl;
     }
 
-    if((needKF || (!secondKeyframeDone && !linearizeOperation)) && imuIntegration.setting_useIMU && !alreadyPreparedKF)
+    if((needKF || (!secondKeyframeDone && !linearizeOperation)) && imuIntegration->setting_useIMU && !alreadyPreparedKF)
     {
-        // imu!: PrepareKeyframe tells the IMU-Integration that this frame will become a keyframe. -> don' marginalize it during addIMUData.
+        // imu!: PrepareKeyframe tells the IMU-Integration that this frame will become a keyframe. -> don't marginalize it during addIMUData.
         // Also resets the IMU preintegration for the BA.
         if(!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
         {
             std::cout << "Preparing keyframe: " << fh->shell->id << std::endl;
         }
-        imuIntegration.prepareKeyframe(fh->shell->id);
+        imuIntegration->prepareKeyframe(fh->shell->id);
 
 		if(!needKF)
 		{
@@ -1572,10 +1640,10 @@ void FullSystem::deliverTrackedFrame(FrameHessian* fh, bool needKF)
 		// Saves the frame as a keyframe or treats it as a non-keyframe
 		if(needKF)
 		{
-            if(imuIntegration.setting_useIMU)
+            if(imuIntegration->setting_useIMU)
             {
-		// imu!: Create keyframe in imu framework
-                imuIntegration.keyframeCreated(fh->shell->id);
+				// imu!: Create keyframe in imu framework
+                imuIntegration->keyframeCreated(fh->shell->id);
             }
             makeKeyFrame(fh);
 		}
@@ -1587,15 +1655,15 @@ void FullSystem::deliverTrackedFrame(FrameHessian* fh, bool needKF)
 		unmappedTrackedFrames.push_back(fh);
 
 		// imu!: If the prepared KF is still in the queue right now the current frame will become a KF instead.
-		if(alreadyPreparedKF && !imuIntegration.isPreparedKFCreated())
+		if(alreadyPreparedKF && !imuIntegration->isPreparedKFCreated())
 		{
-			imuIntegration.prepareKeyframe(fh->shell->id);
+			imuIntegration->prepareKeyframe(fh->shell->id);
 			needKF = true;
 		}
 
-		if(imuIntegration.setting_useIMU)
+		if(imuIntegration->setting_useIMU)
         {
-            if(needKF) needNewKFAfter=imuIntegration.getPreparedKeyframe();
+            if(needKF) needNewKFAfter=imuIntegration->getPreparedKeyframe();
         }else
         {
              if(needKF) needNewKFAfter=fh->shell->trackingRef->id;
@@ -1641,9 +1709,9 @@ void FullSystem::mappingLoop()
         // Guaranteed to make a KF for the very first two tracked frames.
 		if(allKeyFramesHistory.size() <= 2)
 		{
-            if(imuIntegration.setting_useIMU)
+            if(imuIntegration->setting_useIMU)
             {
-                imuIntegration.keyframeCreated(fh->shell->id);
+                imuIntegration->keyframeCreated(fh->shell->id);
             }
             lock.unlock();
 			makeKeyFrame(fh);
@@ -1658,13 +1726,13 @@ void FullSystem::mappingLoop()
 		// if there are other frames to track, do that first.
 		if(unmappedTrackedFrames.size() > 0)
 		{
-			if(imuIntegration.setting_useIMU && needNewKFAfter == fh->shell->id)
+			if(imuIntegration->setting_useIMU && needNewKFAfter == fh->shell->id)
 			{
                 if(!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
                 {
                     std::cout << "WARNING: Prepared keyframe got skipped!" << std::endl;
                 }
-                imuIntegration.skipPreparedKeyframe();
+                imuIntegration->skipPreparedKeyframe();
 				assert(false);
 			}
 
@@ -1688,13 +1756,13 @@ void FullSystem::mappingLoop()
 		}
 		else // Do mapping
 		{
-		    bool createKF = imuIntegration.setting_useIMU ? needNewKFAfter==fh->shell->id : needNewKFAfter >= frameHessians.back()->shell->id;
+		    bool createKF = imuIntegration->setting_useIMU ? needNewKFAfter==fh->shell->id : needNewKFAfter >= frameHessians.back()->shell->id;
 			if(globalSettings.setting_realTimeMaxKF || createKF)
 			{
-                if(imuIntegration.setting_useIMU)
+                if(imuIntegration->setting_useIMU)
                 {
 			// imu: Make keyframe for imu framework
-                    imuIntegration.keyframeCreated(fh->shell->id);
+                    imuIntegration->keyframeCreated(fh->shell->id);
                 }
                 lock.unlock();
 				makeKeyFrame(fh);
@@ -1837,7 +1905,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 	activatePointsMT();
 	ef->makeIDX();
 
-    if(imuIntegration.setting_useGTSAMIntegration)
+    if(imuIntegration->setting_useGTSAMIntegration)
     {
         // Adds new keyframe to the BA graph, together with matching factors (e.g. IMUFactors).
         baIntegration->addKeyframeToBA(fh->shell->id, fh->shell->camToWorld, ef->frames);
@@ -1884,9 +1952,9 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 	removeOutliers();
 
 	// imu!: Handle imu post optimization
-	if(imuIntegration.setting_useIMU)
+	if(imuIntegration->setting_useIMU)
     {
-	    imuIntegration.postOptimization(fh->shell->id);
+	    imuIntegration->postOptimization(fh->shell->id);
     }
 
     bool imuReady = false;
@@ -1894,9 +1962,9 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
         dmvio::TimeMeasurement timeMeasurement2("makeKeyframeChangeTrackingRef");
 		boost::unique_lock<boost::mutex> crlock(coarseTrackerSwapMutex);
 
-        if(imuIntegration.setting_useIMU)
+        if(imuIntegration->setting_useIMU)
         {
-            imuReady = imuIntegration.finishKeyframeOptimization(fh->shell->id);
+            imuReady = imuIntegration->finishKeyframeOptimization(fh->shell->id);
         }
 
         coarseTracker_forNewKF->makeK(&Hcalib);
@@ -1919,7 +1987,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
             // VIO is now initialized the next published scale will be useful.
             ow->publishSystemStatus(dmvio::VISUAL_INERTIAL);
         }
-        ow->publishTransformDSOToIMU(imuIntegration.getTransformDSOToIMU());
+        ow->publishTransformDSOToIMU(imuIntegration->getTransformDSOToIMU());
     }
     imuUsedBefore = imuReady;
 
@@ -1956,7 +2024,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
         {
 		    marginalizeFrame(frameHessians[i]);
 		    i=0;
-            if(imuIntegration.setting_useGTSAMIntegration)
+            if(imuIntegration->setting_useGTSAMIntegration)
             {
                 baIntegration->updateBAOrdering(ef->frames);
             }
@@ -1966,14 +2034,14 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 	printLogLine();
 	printEigenValLine();
 
-    if(imuIntegration.setting_useGTSAMIntegration)
+    if(imuIntegration->setting_useGTSAMIntegration)
     {
         baIntegration->updateBAValues(ef->frames);
     }
 
-    if(imuIntegration.setting_useIMU)
+    if(imuIntegration->setting_useIMU)
     {
-        imuIntegration.finishKeyframeOperations(fh->shell->id);
+        imuIntegration->finishKeyframeOperations(fh->shell->id);
     }
 }
 
@@ -2071,7 +2139,7 @@ void FullSystem::initializeFromInitializer(FrameHessian* newFrame)
 		newFrame->shell->camToTrackingRef = firstToNew.inverse();
 
     }
-    imuIntegration.finishCoarseTracking(*(newFrame->shell), true);
+    imuIntegration->finishCoarseTracking(*(newFrame->shell), true);
 
     initialized=true;
 	if (!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
