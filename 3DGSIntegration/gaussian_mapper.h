@@ -111,7 +111,6 @@ public:
     void readConfigFromFile(std::filesystem::path cfg_path);
 
     void run();
-    void trainColmap();
     void trainForOneIteration();
 
     bool isStopped();

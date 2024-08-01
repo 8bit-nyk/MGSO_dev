@@ -67,6 +67,7 @@ std::string gtFile = "";
 std::string source = "";
 std::string imuFile = "";
 std::string gaussian_cfg = "";
+std::string gs_output_dir = "";
 
 bool reverse = false;
 int start = 0;
@@ -401,6 +402,7 @@ int main(int argc, char** argv)
     settingsUtil->registerArg("end", end, "e", "End frame", std::to_string(end));
     settingsUtil->registerArg("imuFile", imuFile, "i", "Inputted IMU file directory", "");
     settingsUtil->registerArg("gauss", gaussian_cfg, "a", "Config for 3DGS system", "");
+    settingsUtil->registerArg("gsout", gs_output_dir, "A", "Output for 3DGS system", "");
     settingsUtil->registerArg("gtFile", gtFile, "t", "Inputted groundtruth file directory", "");
     settingsUtil->registerArg("sampleoutput", useSampleOutput, "o", "Use custom sample output. Default is pangolin GUI", useSampleOutput ? "1" : "0");
     settingsUtil->registerArg("reverse", reverse, "r", "Reverse frames", reverse ? "1" : "0");
@@ -455,6 +457,25 @@ int main(int argc, char** argv)
     std::shared_ptr<FullSystem> fullSystem;
     fullSystem = std::make_shared<FullSystem>((mainSettings.playbackSpeed == 0), globalCalib, imuCalibration, imuSettings, globalSettings);
     fullSystem->setGammaFunction(reader->getPhotometricGamma());
+
+    // Device
+    torch::DeviceType device_type;
+    if (torch::cuda::is_available())
+    {
+        std::cout << "CUDA available! Training on GPU." << std::endl;
+        device_type = torch::kCUDA;
+    }
+    else
+    {
+        std::cout << "Training on CPU." << std::endl;
+        device_type = torch::kCPU;
+    }
+
+    // Create GaussianMapper
+    std::filesystem::path gaussian_cfg_path(gaussian_cfg);
+    std::shared_ptr<GaussianMapper> pGausMapper =
+    std::make_shared<GaussianMapper>(
+        fullSystem, globalCalib, gaussian_cfg_path, gs_output_dir, 0, device_type);
 
 
     // Main operationing loop

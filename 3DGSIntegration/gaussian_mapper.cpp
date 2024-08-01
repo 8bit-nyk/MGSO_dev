@@ -91,4 +91,135 @@ GaussianMapper::GaussianMapper(
     UndistortParams undistort_params(
         SLAM_im_size
     );
+
+    dso::CalibHessian* calib = pSLAM->getCalibPtr();
+
+    Camera camera;
+    camera.camera_id_ = 0;
+
+    camera.setModelId(Camera::CameraModelType::PINHOLE);
+    float SLAM_fx = calib->fxl();
+    float SLAM_fy = calib->fyl();
+    float SLAM_cx = calib->cxl();
+    float SLAM_cy = calib->cyl();
+
+    // Old K, i.e. K in SLAM
+    cv::Mat K = (
+        cv::Mat_<float>(3, 3)
+            << SLAM_fx, 0.f, SLAM_cx,
+                0.f, SLAM_fy, SLAM_cy,
+                0.f, 0.f, 1.f
+    );
+
+    camera.width_ = undistort_params.old_size_.width;
+    float x_ratio = static_cast<float>(camera.width_) / undistort_params.old_size_.width;
+
+    camera.height_ = undistort_params.old_size_.height;
+    float y_ratio = static_cast<float>(camera.height_) / undistort_params.old_size_.height;
+
+    camera.num_gaus_pyramid_sub_levels_ = num_gaus_pyramid_sub_levels_;
+    camera.gaus_pyramid_width_.resize(num_gaus_pyramid_sub_levels_);
+    camera.gaus_pyramid_height_.resize(num_gaus_pyramid_sub_levels_);
+    for (int l = 0; l < num_gaus_pyramid_sub_levels_; ++l) {
+        camera.gaus_pyramid_width_[l] = camera.width_ * this->kf_gaus_pyramid_factors_[l];
+        camera.gaus_pyramid_height_[l] = camera.height_ * this->kf_gaus_pyramid_factors_[l];
+    }
+
+    camera.params_[0]/*new fx*/= SLAM_fx * x_ratio;
+    camera.params_[1]/*new fy*/= SLAM_fy * y_ratio;
+    camera.params_[2]/*new cx*/= SLAM_cx * x_ratio;
+    camera.params_[3]/*new cy*/= SLAM_cy * y_ratio;
+
+    cv::Mat K_new = (
+        cv::Mat_<float>(3, 3)
+            << camera.params_[0], 0.f, camera.params_[2],
+                0.f, camera.params_[1], camera.params_[3],
+                0.f, 0.f, 1.f
+    );
+
+    // Undistortion
+    if (this->sensor_type_ == MONOCULAR)
+        undistort_params.dist_coeff_.copyTo(camera.dist_coeff_);
+
+    camera.initUndistortRectifyMapAndMask(K, SLAM_im_size, K_new, true);
+
+    undistort_mask_[camera.camera_id_] =
+        tensor_utils::cvMat2TorchTensor_Float32(
+            camera.undistort_mask, device_type_);
+
+    cv::Mat viewer_sub_undistort_mask;
+    int viewer_image_height_ = camera.height_ * rendered_image_viewer_scale_;
+    int viewer_image_width_ = camera.width_ * rendered_image_viewer_scale_;
+    cv::resize(camera.undistort_mask, viewer_sub_undistort_mask,
+                cv::Size(viewer_image_width_, viewer_image_height_));
+    viewer_sub_undistort_mask_[camera.camera_id_] =
+        tensor_utils::cvMat2TorchTensor_Float32(
+            viewer_sub_undistort_mask, device_type_);
+
+    cv::Mat viewer_main_undistort_mask;
+    int viewer_image_height_main_ = camera.height_ * rendered_image_viewer_scale_main_;
+    int viewer_image_width_main_ = camera.width_ * rendered_image_viewer_scale_main_;
+    cv::resize(camera.undistort_mask, viewer_main_undistort_mask,
+                cv::Size(viewer_image_width_main_, viewer_image_height_main_));
+    viewer_main_undistort_mask_[camera.camera_id_] =
+        tensor_utils::cvMat2TorchTensor_Float32(
+            viewer_main_undistort_mask, device_type_);
+
+    if (!viewer_camera_id_set_) {
+        viewer_camera_id_ = camera.camera_id_;
+        viewer_camera_id_set_ = true;
+    }
+    this->scene_->addCamera(camera);
 }
+
+
+cv::Mat GaussianMapper::renderFromPose(
+    const Sophus::SE3f &Tcw,
+    const int width,
+    const int height,
+    const bool main_vision)
+{
+    if (!initial_mapped_ || getIteration() <= 0)
+        return cv::Mat(height, width, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
+    std::shared_ptr<GaussianKeyframe> pkf = std::make_shared<GaussianKeyframe>();
+    pkf->zfar_ = z_far_;
+    pkf->znear_ = z_near_;
+    // Pose
+    pkf->setPose(
+        Tcw.unit_quaternion().cast<double>(),
+        Tcw.translation().cast<double>());
+    try {
+        // Camera
+        Camera& camera = scene_->cameras_.at(viewer_camera_id_);
+        pkf->setCameraParams(camera);
+        // Transformations
+        pkf->computeTransformTensors();
+    }
+    catch (std::out_of_range) {
+        throw std::runtime_error("[GaussianMapper::renderFromPose]KeyFrame Camera not found!");
+    }
+
+    std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> render_pkg;
+    {
+        std::unique_lock<std::mutex> lock_render(mutex_render_);
+        // Render
+        render_pkg = GaussianRenderer::render(
+            pkf,
+            height,
+            width,
+            gaussians_,
+            pipe_params_,
+            background_,
+            override_color_
+        );
+    }
+
+    // Result
+    torch::Tensor masked_image;
+    if (main_vision)
+        masked_image = std::get<0>(render_pkg) * viewer_main_undistort_mask_[pkf->camera_id_];
+    else
+        masked_image = std::get<0>(render_pkg) * viewer_sub_undistort_mask_[pkf->camera_id_];
+    return tensor_utils::torchTensor2CvMat_Float32(masked_image);
+}
+

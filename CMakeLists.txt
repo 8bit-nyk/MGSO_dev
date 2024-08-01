@@ -264,7 +264,9 @@ target_link_libraries(gaussian_mapper
 
 set(3DGS_Integration_SOURCE_FILES
 		3DGSIntegration/gaussian_mapper.h
-		3DGSIntegration/gaussian_mapper.cpp)
+		3DGSIntegration/gaussian_mapper.cpp
+		3DGSIntegration/gaussian_mapper_utils.cpp
+		3DGSIntegration/gaussian_mapper_IO.cpp)
 
 
 # decide if we have pangolin
@@ -313,13 +315,14 @@ else()
 endif()
 
 # compile main library.
-set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES} gaussian_mapper)
+set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
 
 include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_INCLUDE_DIR})
+
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
 add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
 
-target_link_libraries(GSI dmvio ${DMVIO_LINKED_LIBRARIES})
+target_link_libraries(GSI dmvio ${DMVIO_LINKED_LIBRARIES} gaussian_mapper)
 
 # build main executable (only if we have both OpenCV and Pangolin)
 if (OpenCV_FOUND AND Pangolin_FOUND)

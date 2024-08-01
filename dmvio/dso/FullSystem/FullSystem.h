@@ -214,6 +214,8 @@ private:
 public:
 	Sophus::SE3d firstPose; // contains transform from first to world.
 
+	CalibHessian* getCalibPtr(){return &Hcalib;}
+
 private:
 	CalibHessian Hcalib;
 
