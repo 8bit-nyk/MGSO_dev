@@ -215,6 +215,14 @@ public:
 	Sophus::SE3d firstPose; // contains transform from first to world.
 
 	CalibHessian* getCalibPtr(){return &Hcalib;}
+	bool isShutDown() {return shutDown;}
+	unsigned int GetNumKeyframes() {return frameHessians.size();}
+
+	std::unordered_set<unsigned long> GetCurrentKeyFrameIds();
+	void pushMappingOperation(GS::MappingOperation opr);
+    GS::MappingOperation getAndPopMappingOperation();
+    bool hasMappingOperation();
+    void clearMappingOperation();
 
 private:
 	CalibHessian Hcalib;
@@ -266,11 +274,6 @@ private:
 	void activatePointsMT_ReductorDense(std::vector<ImmaturePointHessian*>* optimized,std::vector<ImmaturePoint*>* toOptimize,int min, int max, Vec10* stats, int tid);
 	void optimizeDensePointsMT_Reductor(std::vector<ImmaturePointHessian*>* toOptimize, int min, int max, Vec10* stats, int tid);
 	void applyRes_Reductor(bool copyJacobians, int min, int max, Vec10* stats, int tid);
-	std::unordered_set<unsigned long> GetCurrentKeyFrameIds();
-	void pushMappingOperation(GS::MappingOperation opr);
-    GS::MappingOperation getAndPopMappingOperation();
-    bool hasMappingOperation();
-    void clearMappingOperation();
 
 	void printOptRes(const Vec3 &res, double resL, double resM, double resPrior, double LExact, float a, float b);
 
@@ -382,6 +385,8 @@ private:
 	int lastRefStopID;
 
 	bool secondKeyframeDone;
+
+	bool shutDown;
 };
 }
 

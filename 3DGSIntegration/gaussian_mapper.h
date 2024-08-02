@@ -174,7 +174,7 @@ protected:
 
     void handleNewKeyframe(std::tuple<unsigned long,
                                       unsigned long,
-                                      Sophus::SE3f,
+                                      Sophus::SE3d,
                                       cv::Mat,
                                       bool,
                                       cv::Mat,

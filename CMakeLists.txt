@@ -325,6 +325,7 @@ set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZI
 include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_INCLUDE_DIR})
 
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
+set_property(TARGET dmvio PROPERTY POSITION_INDEPENDENT_CODE ON)
 add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
 
 target_link_libraries(GSI dmvio ${DMVIO_LINKED_LIBRARIES} gaussian_mapper)

@@ -174,4 +174,360 @@ GaussianMapper::GaussianMapper(
 
 void GaussianMapper::run()
 {
+    
+}
+
+
+/**
+ * @brief The training iteration body
+ * 
+ */
+void GaussianMapper::trainForOneIteration()
+{
+    increaseIteration(1);
+    auto iter_start_timing = std::chrono::steady_clock::now();
+
+    // Pick a random Camera
+    std::shared_ptr<GaussianKeyframe> viewpoint_cam = useOneRandomSlidingWindowKeyframe();
+    if (!viewpoint_cam) {
+        increaseIteration(-1);
+        return;
+    }
+
+    writeKeyframeUsedTimes(result_dir_ / "used_times");
+
+    // if (isdoingInactiveGeoDensify() && !viewpoint_cam->done_inactive_geo_densify_)
+    //     increasePcdByKeyframeInactiveGeoDensify(viewpoint_cam);
+
+    int training_level = num_gaus_pyramid_sub_levels_;
+    int image_height, image_width;
+    torch::Tensor gt_image, mask;
+    if (isdoingGausPyramidTraining())
+        training_level = viewpoint_cam->getCurrentGausPyramidLevel();
+    if (training_level == num_gaus_pyramid_sub_levels_) {
+        image_height = viewpoint_cam->image_height_;
+        image_width = viewpoint_cam->image_width_;
+        gt_image = viewpoint_cam->original_image_.cuda();
+        mask = undistort_mask_[viewpoint_cam->camera_id_];
+    }
+    else {
+        image_height = viewpoint_cam->gaus_pyramid_height_[training_level];
+        image_width = viewpoint_cam->gaus_pyramid_width_[training_level];
+        gt_image = viewpoint_cam->gaus_pyramid_original_image_[training_level].cuda();
+        mask = scene_->cameras_.at(viewpoint_cam->camera_id_).gaus_pyramid_undistort_mask_[training_level];
+    }
+
+    // Mutex lock for usage of the gaussian model
+    std::unique_lock<std::mutex> lock_render(mutex_render_);
+
+    // Every 1000 its we increase the levels of SH up to a maximum degree
+    if (getIteration() % 1000 == 0 && default_sh_ < model_params_.sh_degree_)
+        default_sh_ += 1;
+    // if (isdoingGausPyramidTraining())
+    //     gaussians_->setShDegree(training_level);
+    // else
+        gaussians_->setShDegree(default_sh_);
+
+    // Update learning rate
+    if (pSLAM_) {
+        int used_times = kfs_used_times_[viewpoint_cam->fid_];
+        int step = (used_times <= opt_params_.position_lr_max_steps_ ? used_times : opt_params_.position_lr_max_steps_);
+        float position_lr = gaussians_->updateLearningRate(step);
+        setPositionLearningRateInit(position_lr);
+    }
+    else {
+        gaussians_->updateLearningRate(getIteration());
+    }
+
+    gaussians_->setFeatureLearningRate(featureLearningRate());
+    gaussians_->setOpacityLearningRate(opacityLearningRate());
+    gaussians_->setScalingLearningRate(scalingLearningRate());
+    gaussians_->setRotationLearningRate(rotationLearningRate());
+
+    // Render
+    auto render_pkg = GaussianRenderer::render(
+        viewpoint_cam,
+        image_height,
+        image_width,
+        gaussians_,
+        pipe_params_,
+        background_,
+        override_color_
+    );
+    auto rendered_image = std::get<0>(render_pkg);
+    auto viewspace_point_tensor = std::get<1>(render_pkg);
+    auto visibility_filter = std::get<2>(render_pkg);
+    auto radii = std::get<3>(render_pkg);
+
+    // Get rid of black edges caused by undistortion
+    torch::Tensor masked_image = rendered_image * mask;
+
+    // Loss
+    auto Ll1 = loss_utils::l1_loss(masked_image, gt_image);
+    float lambda_dssim = lambdaDssim();
+    auto loss = (1.0 - lambda_dssim) * Ll1
+                + lambda_dssim * (1.0 - loss_utils::ssim(masked_image, gt_image, device_type_));
+    loss.backward();
+
+    torch::cuda::synchronize();
+
+    {
+        torch::NoGradGuard no_grad;
+        ema_loss_for_log_ = 0.4f * loss.item().toFloat() + 0.6 * ema_loss_for_log_;
+
+        if (keyframe_record_interval_ &&
+            getIteration() % keyframe_record_interval_ == 0)
+            recordKeyframeRendered(masked_image, gt_image, viewpoint_cam->fid_, result_dir_, result_dir_, result_dir_);
+
+        // Densification
+        if (getIteration() < opt_params_.densify_until_iter_) {
+            // Keep track of max radii in image-space for pruning
+            gaussians_->max_radii2D_.index_put_(
+                {visibility_filter},
+                torch::max(gaussians_->max_radii2D_.index({visibility_filter}),
+                            radii.index({visibility_filter})));
+            // if (!isdoingGausPyramidTraining() || training_level < num_gaus_pyramid_sub_levels_)
+                gaussians_->addDensificationStats(viewspace_point_tensor, visibility_filter);
+
+            if ((getIteration() > opt_params_.densify_from_iter_) &&
+                (getIteration() % densifyInterval()== 0)) {
+                int size_threshold = (getIteration() > prune_big_point_after_iter_) ? 20 : 0;
+                gaussians_->densifyAndPrune(
+                    densifyGradThreshold(),
+                    densify_min_opacity_,//0.005,//
+                    scene_->cameras_extent_,
+                    size_threshold
+                );
+            }
+
+            if (opacityResetInterval()
+                && (getIteration() % opacityResetInterval() == 0
+                    ||(model_params_.white_background_ && getIteration() == opt_params_.densify_from_iter_)))
+                gaussians_->resetOpacity();
+        }
+
+        auto iter_end_timing = std::chrono::steady_clock::now();
+        auto iter_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        iter_end_timing - iter_start_timing).count();
+
+        // Log and save
+        if (training_report_interval_ && (getIteration() % training_report_interval_ == 0))
+            GaussianTrainer::trainingReport(
+                getIteration(),
+                opt_params_.iterations_,
+                Ll1,
+                loss,
+                ema_loss_for_log_,
+                loss_utils::l1_loss,
+                iter_time,
+                *gaussians_,
+                *scene_,
+                pipe_params_,
+                background_
+            );
+        if ((all_keyframes_record_interval_ && getIteration() % all_keyframes_record_interval_ == 0)
+            // || loop_closure_iteration_
+            )
+        {
+            renderAndRecordAllKeyframes();
+            savePly(result_dir_ / std::to_string(getIteration()) / "ply");
+        }
+
+        if (loop_closure_iteration_)
+            loop_closure_iteration_ = false;
+
+        // Optimizer step
+        if (getIteration() < opt_params_.iterations_) {
+            gaussians_->optimizer_->step();
+            gaussians_->optimizer_->zero_grad(true);
+        }
+    }
+}
+
+
+bool GaussianMapper::hasMetInitialMappingConditions()
+{
+    if (!pSLAM_->isShutDown() &&
+        pSLAM_->GetNumKeyframes() >= min_num_initial_map_kfs_ &&
+        pSLAM_->hasMappingOperation())
+        return true;
+
+    bool conditions_met = false;
+    return conditions_met;
+}
+
+bool GaussianMapper::hasMetIncrementalMappingConditions()
+{
+    if (!pSLAM_->isShutDown() &&
+        pSLAM_->hasMappingOperation())
+        return true;
+
+    bool conditions_met = false;
+    return conditions_met;
+}
+
+void GaussianMapper::cullKeyframes()
+{
+    std::unordered_set<unsigned long> kfids =
+        pSLAM_->GetCurrentKeyFrameIds();
+    std::vector<unsigned long> kfids_to_erase;
+    std::size_t nkfs = scene_->keyframes().size();
+    kfids_to_erase.reserve(nkfs);
+    for (auto& kfit : scene_->keyframes()) {
+        unsigned long kfid = kfit.first;
+        if (kfids.find(kfid) == kfids.end()) {
+            kfids_to_erase.emplace_back(kfid);
+        }
+    }
+
+    for (auto& kfid : kfids_to_erase) {
+        scene_->keyframes().erase(kfid);
+    }
+}
+
+
+void GaussianMapper::combineMappingOperations()
+{
+    // Get Mapping Operations
+    while (pSLAM_->hasMappingOperation()) {
+        GS::MappingOperation opr =
+            pSLAM_->getAndPopMappingOperation();
+
+        switch (opr.meOperationType)
+        {
+        case GS::MappingOperation::OprType::LocalMappingBA:
+        {
+            // std::cout << "[Gaussian Mapper]Local BA Detected."
+            //           << std::endl;
+
+            // Get new keyframes
+            auto& associated_kfs = opr.associatedKeyFrames();
+
+            // Add keyframes to the scene
+            for (auto& kf : associated_kfs) {
+                // Keyframe Id
+                auto kfid = std::get<0>(kf);
+                std::shared_ptr<GaussianKeyframe> pkf = scene_->getKeyframe(kfid);
+                // If the keyframe is already in the scene, only update the pose.
+                // Otherwise create a new one
+                if (pkf) {
+                    auto& pose = std::get<2>(kf);
+                    pkf->setPose(
+                        pose.unit_quaternion().cast<double>(),
+                        pose.translation().cast<double>());
+                    pkf->computeTransformTensors();
+
+                    // Give local BA keyframes times of use
+                    increaseKeyframeTimesOfUse(pkf, local_BA_increased_times_of_use_);
+                }
+                else {
+                    handleNewKeyframe(kf);
+                }
+            }
+
+            // Get new points
+            auto& associated_points = opr.associatedMapPoints();
+            auto& points = std::get<0>(associated_points);
+            auto& colors = std::get<1>(associated_points);
+
+            // Add new points to the model
+            if (initial_mapped_ && points.size() >= 30) {
+                torch::NoGradGuard no_grad;
+                std::unique_lock<std::mutex> lock_render(mutex_render_);
+                gaussians_->increasePcd(points, colors, getIteration());
+            }
+        }
+        break;
+        default:
+        {
+            throw std::runtime_error("MappingOperation type not supported!");
+        }
+        break;
+        }
+    }
+}
+
+void GaussianMapper::handleNewKeyframe(
+    std::tuple< unsigned long/*Id*/,
+                unsigned long/*CameraId*/,
+                Sophus::SE3d/*pose*/,
+                cv::Mat/*image*/,
+                bool/*isLoopClosure*/,
+                cv::Mat/*auxiliaryImage*/,
+                std::vector<float>,
+                std::vector<float>,
+                std::string> &kf)
+{
+    std::shared_ptr<GaussianKeyframe> pkf =
+        std::make_shared<GaussianKeyframe>(std::get<0>(kf), getIteration());
+    pkf->zfar_ = z_far_;
+    pkf->znear_ = z_near_;
+    // Pose
+    auto& pose = std::get<2>(kf);
+    pkf->setPose(
+        pose.unit_quaternion().cast<double>(),
+        pose.translation().cast<double>());
+    cv::Mat imgRGB_undistorted, imgAux_undistorted;
+
+    try {
+        // Camera
+        Camera& camera = scene_->cameras_.at(std::get<1>(kf));
+        pkf->setCameraParams(camera);
+
+        // Image (left if STEREO)
+        cv::Mat imgRGB = std::get<3>(kf);
+        camera.undistortImage(imgRGB, imgRGB_undistorted);
+        // Auxiliary Image
+        cv::Mat imgAux = std::get<5>(kf);
+        imgAux_undistorted = imgAux;
+
+        pkf->original_image_ =
+            tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
+        pkf->img_filename_ = std::get<8>(kf);
+        pkf->gaus_pyramid_height_ = camera.gaus_pyramid_height_;
+        pkf->gaus_pyramid_width_ = camera.gaus_pyramid_width_;
+        pkf->gaus_pyramid_times_of_use_ = kf_gaus_pyramid_times_of_use_;
+    }
+    catch (std::out_of_range) {
+        throw std::runtime_error("[GaussianMapper::combineMappingOperations]KeyFrame Camera not found!");
+    }
+    
+    // Add the new keyframe to the scene
+    pkf->computeTransformTensors();
+    scene_->addKeyframe(pkf, &kfid_shuffled_);
+
+    // Give new keyframes times of use and add it to the training sliding window
+    increaseKeyframeTimesOfUse(pkf, newKeyframeTimesOfUse());
+
+    // Get dense point cloud from the new keyframe to accelerate training
+    pkf->img_undist_ = imgRGB_undistorted;
+    pkf->img_auxiliary_undist_ = imgAux_undistorted;
+    pkf->kps_pixel_ = std::move(std::get<6>(kf));
+    pkf->kps_point_local_ = std::move(std::get<7>(kf));
+    if (isdoingInactiveGeoDensify())
+        increasePcdByKeyframeInactiveGeoDensify(pkf);
+
+    // Prepare multi resolution images for training
+    if (device_type_ == torch::kCUDA) {
+        cv::cuda::GpuMat img_gpu;
+        img_gpu.upload(pkf->img_undist_);
+        pkf->gaus_pyramid_original_image_.resize(num_gaus_pyramid_sub_levels_);
+        for (int l = 0; l < num_gaus_pyramid_sub_levels_; ++l) {
+            cv::cuda::GpuMat img_resized;
+            cv::cuda::resize(img_gpu, img_resized,
+                                cv::Size(pkf->gaus_pyramid_width_[l], pkf->gaus_pyramid_height_[l]));
+            pkf->gaus_pyramid_original_image_[l] =
+                tensor_utils::cvGpuMat2TorchTensor_Float32(img_resized);
+        }
+    }
+    else {
+        pkf->gaus_pyramid_original_image_.resize(num_gaus_pyramid_sub_levels_);
+        for (int l = 0; l < num_gaus_pyramid_sub_levels_; ++l) {
+            cv::Mat img_resized;
+            cv::resize(pkf->img_undist_, img_resized,
+                        cv::Size(pkf->gaus_pyramid_width_[l], pkf->gaus_pyramid_height_[l]));
+            pkf->gaus_pyramid_original_image_[l] =
+                tensor_utils::cvMat2TorchTensor_Float32(img_resized, device_type_);
+        }
+    }
 }

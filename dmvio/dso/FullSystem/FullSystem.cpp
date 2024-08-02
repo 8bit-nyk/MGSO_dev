@@ -232,6 +232,8 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 
 	setClasses();
 
+	shutDown = false;
+
 	// MAPPING THREAD IS STARTED HERE
 	mappingThread = boost::thread(&FullSystem::mappingLoop, this);
 }
@@ -1565,6 +1567,8 @@ void FullSystem::cleanUpFrames()
 			cleanFrame(fh);
 		}
 	}
+
+	shutDown = true;
 }
 
 /**
