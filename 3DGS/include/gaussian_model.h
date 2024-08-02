@@ -189,5 +189,5 @@ protected:
     float lr_delay_mult_;
     int max_steps_;
 
-    std::mutex mutex_settings_;
+    std::mutex model_mutex_settings_;
 };

@@ -19,7 +19,7 @@ Monocular.inactive_geo_densify_max_pixel_dist: 1.0 # (squared distance)
 
 Mapper.inactive_geo_densify: 1  # 0:false, 1 or other integer:true
 Mapper.depth_cache: 10
-Mapper.min_num_initial_map_kfs: 20
+Mapper.min_num_initial_map_kfs: 9
 Mapper.new_keyframe_times_of_use: 8
 Mapper.local_BA_increased_times_of_use: 0
 Mapper.loop_closure_increased_times_of_use_: 2

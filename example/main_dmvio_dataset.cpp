@@ -483,12 +483,11 @@ int main(int argc, char** argv)
         pGausMapper = std::make_shared<GaussianMapper>(
             fullSystem, globalCalib, gaussian_cfg_path, gs_output_dir, 0, device_type);
 
-        training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
-
     // Create Gaussian Viewer
-        std::thread viewer_thd;
-        std::shared_ptr<ImGuiViewer> pViewer;
         pViewer = std::make_shared<ImGuiViewer>(pGausMapper);
+
+        training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
+        viewer_thd = boost::thread(boost::bind(&ImGuiViewer::run, pViewer.get()));
     }   
 
 
@@ -515,6 +514,7 @@ int main(int argc, char** argv)
     }
 
     if(!gaussian_cfg.empty() && !gs_output_dir.empty()){
+        viewer_thd.join();
         training_thd.join();
     }
 

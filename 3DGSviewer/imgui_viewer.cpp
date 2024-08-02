@@ -129,7 +129,7 @@ void ImGuiViewer::run()
 
     // Create window with graphics context
     GLFWwindow* window =
-        glfwCreateWindow(glfw_window_width_, glfw_window_height_,
+        glfwCreateWindow(1600, 900,
                          "Photo-SLAM", nullptr, nullptr);
     if (window == nullptr)
         throw std::runtime_error("[ImGuiViewer]Fails to create window!");
@@ -197,7 +197,7 @@ void ImGuiViewer::run()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // Main loop
-    while(!isStopped() && !glfwWindowShouldClose(window))
+    while(!viewer_isStopped() && !glfwWindowShouldClose(window))
     {
         //--------------Poll and handle events (inputs, window resize, etc.)--------------
         glfwPollEvents();
@@ -367,8 +367,9 @@ void ImGuiViewer::run()
         glfwSwapBuffers(window);
         glfwPollEvents();
 
-        if (!keep_training_  && pGausMapper_->isStopped())
-            signalStop();
+        if (!keep_training_  && pGausMapper_->isStopped()){
+            viewer_signalStop();
+        }
     }
 
     // Cleanup
@@ -385,15 +386,15 @@ void ImGuiViewer::run()
         pGausMapper_->setKeepTraining(false);
 }
 
-bool ImGuiViewer::isStopped()
+bool ImGuiViewer::viewer_isStopped()
 {
-    std::unique_lock<std::mutex> lock_status(this->mutex_status_);
+    std::unique_lock<std::mutex> lock_viewer_status(viewer_mutex_status_);
     return this->stopped_;
 }
 
-void ImGuiViewer::signalStop(const bool going_to_stop)
+void ImGuiViewer::viewer_signalStop(const bool going_to_stop)
 {
-    std::unique_lock<std::mutex> lock_status(this->mutex_status_);
+    std::unique_lock<std::mutex> lock_viewer_status(viewer_mutex_status_);
     this->stopped_ = going_to_stop;
 }
 

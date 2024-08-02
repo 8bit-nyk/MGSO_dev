@@ -1089,13 +1089,13 @@ void GaussianModel::saveSparsePointsPly(std::filesystem::path result_path)
 
 float GaussianModel::percentDense()
 {
-    std::unique_lock<std::mutex> lock(mutex_settings_);
+    std::unique_lock<std::mutex> lock_model(model_mutex_settings_);
     return percent_dense_;
 }
 
 void GaussianModel::setPercentDense(const float percent_dense)
 {
-    std::unique_lock<std::mutex> lock(mutex_settings_);
+    std::unique_lock<std::mutex> lock_model(model_mutex_settings_);
     percent_dense_ = percent_dense;
 }
 

@@ -78,10 +78,10 @@ namespace GS
                 std::make_tuple(
                     pKF->frameID,
                     0,
-                    pKF->shell->camToWorld.inverse(),
-                    pKF->dI_c,
+                    (pKF->shell->camToWorld).inverse(),
+                    pKF->dI_c.clone(),
                     false,
-                    pKF->dI_c,
+                    pKF->dI_c.clone(),
                     pixels,
                     pointsLocal,
                     pKF->shell->image_name

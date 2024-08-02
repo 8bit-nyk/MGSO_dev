@@ -177,7 +177,7 @@ PC_output FullSystem::createPCOutput(Point* p, SE3 camToWorld)
 
 	Eigen::Vector3d worldPoint = p->getWorldPosition(1 / Hcalib.fxl(), 1 / Hcalib.fyl(), 
 								-Hcalib.cxl() / Hcalib.fxl(), -Hcalib.cyl() / Hcalib.fyl(), 
-								firstPose.inverse() * camToWorld);
+								camToWorld);
 	tmp_point_output.x = worldPoint[0];
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];

@@ -2047,6 +2047,25 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
     {
         imuIntegration->finishKeyframeOperations(fh->shell->id);
     }
+
+
+	GS::MappingOperation opr(&Hcalib, GS::MappingOperation::OprType::LocalMappingBA);
+
+	opr.reserveKeyFrames(frameHessians.size());
+	opr.reserveMapPoints(PointHessian::instanceCounter);
+
+	for(FrameHessian* fh : frameHessians){
+		opr.addKeyFrame(fh, firstPose);
+		for (PointHessian* pMP : fh->pointHessians){
+			if (!pMP->isRetrived()) {
+				pMP->setRetrived(true);
+				opr.addMapPoint(pMP, fh->shell->camToWorld);
+			}
+		}
+	}
+
+	pushMappingOperation(opr);
+	
 }
 
 

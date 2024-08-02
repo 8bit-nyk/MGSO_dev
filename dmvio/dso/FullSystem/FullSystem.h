@@ -216,7 +216,8 @@ public:
 
 	CalibHessian* getCalibPtr(){return &Hcalib;}
 	bool isShutDown() {return shutDown;}
-	unsigned int GetNumKeyframes() {return frameHessians.size();}
+	unsigned int GetNumKeyframes() {return allKeyFramesHistory.size();}
+	std::vector<FrameHessian*> GetAllKeyFrames() {return std::vector<FrameHessian*>(frameHessians.begin(),frameHessians.end());}
 
 	std::unordered_set<unsigned long> GetCurrentKeyFrameIds();
 	void pushMappingOperation(GS::MappingOperation opr);
@@ -325,7 +326,9 @@ private:
 
 
 	// ================== changed by mapper-thread. protected by mapMutex ===============
+public:
 	boost::mutex mapMutex;
+private:
 	std::vector<FrameShell*> allKeyFramesHistory;
 	std::unordered_map<unsigned long, PC_output> allMargPointsHistory;
 	std::vector<PC_output> allDensePointsHistory;

@@ -417,7 +417,7 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
         {
             camToWorld = s->trackingRef->camToWorld * s->camToTrackingRef;
         }
-        Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+        Sophus::SE3d camToFirst = camToWorld;
 
         if(saveMetricPoses)
         {
@@ -461,7 +461,7 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
         {
             camToWorld = s->trackingRef->camToWorld * s->camToTrackingRef;
         }
-        Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+        Sophus::SE3d camToFirst = camToWorld;
 
         if(saveMetricPoses)
         {
@@ -543,7 +543,7 @@ void FullSystem::printPC(std::string file)
 	for (FrameShell* s : allFrameHistory)  
 	{
 		Sophus::SE3d camToWorld = s->camToWorld;
-		Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+		Sophus::SE3d camToFirst = camToWorld;
 		float rgb;
 		unsigned char b[] = {0, 255, 0, 0};
 		memcpy(&rgb, &b, sizeof(rgb));
@@ -594,7 +594,7 @@ void FullSystem::printPCCol(std::string file)
 	{
 		itr_max++;
 		Sophus::SE3d camToWorld = s->camToWorld;
-		Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
+		Sophus::SE3d camToFirst = camToWorld;
 		
 		myfile << itr_max << " " << camToFirst.translation().x() << " " << -camToFirst.translation().y() << " " << -camToFirst.translation().z() << 
 		" 0 255 0 -1 0 0" << "\n";

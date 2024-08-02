@@ -153,13 +153,13 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
 
 bool GaussianMapper::isStopped()
 {
-    std::unique_lock<std::mutex> lock_status(this->mutex_status_);
+    std::unique_lock<std::mutex> lock_status(mutex_status_);
     return this->stopped_;
 }
 
 void GaussianMapper::signalStop(const bool going_to_stop)
 {
-    std::unique_lock<std::mutex> lock_status(this->mutex_status_);
+    std::unique_lock<std::mutex> lock_status(mutex_status_);
     this->stopped_ = going_to_stop;
 }
 
@@ -326,12 +326,12 @@ void GaussianMapper::increasePcdByKeyframeInactiveGeoDensify(
 
 int GaussianMapper::getIteration()
 {
-    std::unique_lock<std::mutex> lock(mutex_status_);
+    std::unique_lock<std::mutex> lock_status(mutex_status_);
     return iteration_;
 }
 void GaussianMapper::increaseIteration(const int inc)
 {
-    std::unique_lock<std::mutex> lock(mutex_status_);
+    std::unique_lock<std::mutex> lock_status(mutex_status_);
     iteration_ += inc;
 }
 

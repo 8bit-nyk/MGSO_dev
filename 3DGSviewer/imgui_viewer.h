@@ -34,6 +34,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <thread>
 #include <mutex>
 
 namespace ORB_SLAM3
@@ -58,8 +59,8 @@ public:
 
     void run();
 
-    bool isStopped();
-    void signalStop(const bool going_to_stop = true);
+    bool viewer_isStopped();
+    void viewer_signalStop(const bool going_to_stop = true);
 
 protected:
     void handleUserInput();
@@ -136,5 +137,5 @@ protected:
     bool stopped_ = false;
 
     // Mutex
-    std::mutex mutex_status_;
+    std::mutex viewer_mutex_status_;
 };

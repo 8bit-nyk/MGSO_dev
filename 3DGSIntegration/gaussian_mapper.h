@@ -279,7 +279,7 @@ protected:
 
     float monocular_inactive_geo_densify_max_pixel_dist_ = 20.0;
 
-    bool inactive_geo_densify_ = true;
+    bool inactive_geo_densify_ = false;
     int depth_cached_ = 0;
     int max_depth_cached_ = 1;
     torch::Tensor depth_cache_points_;

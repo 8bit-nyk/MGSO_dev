@@ -28,6 +28,10 @@
 #include "FullSystem/ImmaturePoint.h"
 #include "OptimizationBackend/EnergyFunctionalStructs.h"
 
+#include <opencv2/imgproc/imgproc.hpp>
+
+
+#include <opencv2/highgui.hpp>
 
 
 namespace dso
@@ -256,7 +260,7 @@ void FrameHessian::GetKeypointInfo(
 	CalibHessian* HCalib,
 	const Sophus::SE3d& firstPose)
 {
-	unsigned int N = pointHessiansMarginalized.size();
+	unsigned int N = pointHessians.size();
 
     pixelsUndist.clear();
     pixelsUndist.reserve(N * 2);
@@ -265,16 +269,18 @@ void FrameHessian::GetKeypointInfo(
 
     for(int i = 0; i < N; ++i)
     {
-        pixelsUndist.push_back(pointHessiansMarginalized[i]->u);
-        pixelsUndist.push_back(pointHessiansMarginalized[i]->v);
+        pixelsUndist.push_back(pointHessians[i]->u);
+        pixelsUndist.push_back(pointHessians[i]->v);
 
-		Eigen::Vector3d pt = pointHessiansMarginalized[i]->getWorldPosition(1 / HCalib->fxl(), 1 / HCalib->fyl(), 
-								-HCalib->cxl() / HCalib->fxl(), -HCalib->cyl() / HCalib->fyl(), 
-								firstPose * shell->camToWorld);
+		float x = (pointHessians[i]->u * (1 / HCalib->fxl()) + (-HCalib->cxl() / HCalib->fxl())) / pointHessians[i]->idepth_scaled;
+		float y = (pointHessians[i]->v * (1 / HCalib->fyl()) + (-HCalib->cyl() / HCalib->fyl())) / pointHessians[i]->idepth_scaled;
+		float z = (1 + 2 * (1 / HCalib->fxl())) / pointHessians[i]->idepth_scaled;
 
-		pointsLocal.push_back(pt[0]);
-		pointsLocal.push_back(pt[1]);
-		pointsLocal.push_back(pt[2]);
+		Eigen::Vector4d camPoint(x, y, z, 1.f);
+
+		pointsLocal.push_back(camPoint[0]);
+		pointsLocal.push_back(camPoint[1]);
+		pointsLocal.push_back(camPoint[2]);
     }
 }
 
@@ -283,11 +289,12 @@ void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 	float* temp = dI_c_data;
 	unsigned int j = 0;
 	for (unsigned int i = 0; i < globalCalib.hG[0] * globalCalib.wG[0]; i++){
-		temp[j] = r[i]; temp[j+1] = g[i]; temp[j+2] = b[i];
+		temp[j] = r[i]/255; temp[j+1] = g[i]/255; temp[j+2] = b[i]/255;
 		j = j + 3;
 	}
 
 	dI_c = cv::Mat(globalCalib.hG[0], globalCalib.wG[0], CV_32FC3, dI_c_data);
+	// dI_c.convertTo(dI_c, CV_8UC3);
 }
 
 /**
