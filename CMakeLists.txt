@@ -262,6 +262,11 @@ target_link_libraries(gaussian_mapper
 		simple_knn
 		cuda_rasterizer)
 
+set(gaussian_viewer_SOURCE_FILES
+		3DGSviewer/drawer_utils.h
+		3DGSviewer/imgui_viewer.cpp
+		3DGSviewer/imgui_viewer.h)
+
 set(3DGS_Integration_SOURCE_FILES
 		3DGSIntegration/gaussian_mapper.h
 		3DGSIntegration/gaussian_mapper.cpp
@@ -324,11 +329,22 @@ add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
 
 target_link_libraries(GSI dmvio ${DMVIO_LINKED_LIBRARIES} gaussian_mapper)
 
+add_library(gaussian_viewer SHARED ${gaussian_viewer_SOURCE_FILES})
+target_link_libraries(gaussian_viewer
+		GSI
+		imgui
+		${OpenCV_LIBRARIES}
+		jsoncpp_lib
+		"${TORCH_LIBRARIES}"
+		glm::glm
+		glfw
+		OpenGL::GL)
+
 # build main executable (only if we have both OpenCV and Pangolin)
 if (OpenCV_FOUND AND Pangolin_FOUND)
 	message("--- compiling dmvio_dataset.")
 	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_dataset.cpp)
-    target_link_libraries(dmvio_dataset PRIVATE GSI)
+    target_link_libraries(dmvio_dataset PRIVATE GSI gaussian_viewer)
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()

@@ -18,6 +18,58 @@
 
 #include "3DGSIntegration/gaussian_mapper.h"
 
+
+
+cv::Mat GaussianMapper::renderFromPose(
+    const Sophus::SE3f &Tcw,
+    const int width,
+    const int height,
+    const bool main_vision)
+{
+    if (!initial_mapped_ || getIteration() <= 0)
+        return cv::Mat(height, width, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
+    std::shared_ptr<GaussianKeyframe> pkf = std::make_shared<GaussianKeyframe>();
+    pkf->zfar_ = z_far_;
+    pkf->znear_ = z_near_;
+    // Pose
+    pkf->setPose(
+        Tcw.unit_quaternion().cast<double>(),
+        Tcw.translation().cast<double>());
+    try {
+        // Camera
+        Camera& camera = scene_->cameras_.at(viewer_camera_id_);
+        pkf->setCameraParams(camera);
+        // Transformations
+        pkf->computeTransformTensors();
+    }
+    catch (std::out_of_range) {
+        throw std::runtime_error("[GaussianMapper::renderFromPose]KeyFrame Camera not found!");
+    }
+
+    std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> render_pkg;
+    {
+        std::unique_lock<std::mutex> lock_render(mutex_render_);
+        // Render
+        render_pkg = GaussianRenderer::render(
+            pkf,
+            height,
+            width,
+            gaussians_,
+            pipe_params_,
+            background_,
+            override_color_
+        );
+    }
+
+    // Result
+    torch::Tensor masked_image;
+    if (main_vision)
+        masked_image = std::get<0>(render_pkg) * viewer_main_undistort_mask_[pkf->camera_id_];
+    else
+        masked_image = std::get<0>(render_pkg) * viewer_sub_undistort_mask_[pkf->camera_id_];
+    return tensor_utils::torchTensor2CvMat_Float32(masked_image);
+}
+
 void GaussianMapper::recordKeyframeRendered(
         torch::Tensor &rendered,
         torch::Tensor &ground_truth,

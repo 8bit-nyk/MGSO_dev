@@ -17,6 +17,7 @@
  */
 
 #include "imgui_viewer.h"
+#include "drawer_utils.h"
 
 static void glfw_error_callback(int error, const char* description)
 {

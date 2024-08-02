@@ -56,6 +56,7 @@
 #include "IOWrapper/OutputWrapper/SampleOutputWrapper.h"
 
 #include "3DGSIntegration/gaussian_mapper.h"
+#include "3DGSviewer/imgui_viewer.h"
 
 #include <cxxopts.hpp>
 
@@ -471,11 +472,24 @@ int main(int argc, char** argv)
         device_type = torch::kCPU;
     }
 
+    std::shared_ptr<GaussianMapper> pGausMapper;
+    boost::thread viewer_thd;
+    boost::thread training_thd;
+    std::shared_ptr<ImGuiViewer> pViewer;
+
     // Create GaussianMapper
-    std::filesystem::path gaussian_cfg_path(gaussian_cfg);
-    std::shared_ptr<GaussianMapper> pGausMapper =
-    std::make_shared<GaussianMapper>(
-        fullSystem, globalCalib, gaussian_cfg_path, gs_output_dir, 0, device_type);
+    if(!gaussian_cfg.empty() && !gs_output_dir.empty()){
+        std::filesystem::path gaussian_cfg_path(gaussian_cfg);
+        pGausMapper = std::make_shared<GaussianMapper>(
+            fullSystem, globalCalib, gaussian_cfg_path, gs_output_dir, 0, device_type);
+
+        training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
+
+    // Create Gaussian Viewer
+        std::thread viewer_thd;
+        std::shared_ptr<ImGuiViewer> pViewer;
+        pViewer = std::make_shared<ImGuiViewer>(pGausMapper);
+    }   
 
 
     // Main operationing loop
@@ -498,6 +512,10 @@ int main(int argc, char** argv)
     {
          // THIS IS WHERE THE MAIN THREAD IS RUN
         run(fullSystem, reader, 0);
+    }
+
+    if(!gaussian_cfg.empty() && !gs_output_dir.empty()){
+        training_thd.join();
     }
 
     fullSystem.reset();

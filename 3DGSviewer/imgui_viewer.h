@@ -20,10 +20,10 @@
 
 #include <torch/torch.h>
 
-#include "map_drawer.h"
+#include "3DGS/include/graphics_utils.h"
+#include "3DGSIntegration/gaussian_mapper.h"
 
-#include "include/graphics_utils.h"
-#include "include/gaussian_mapper.h"
+#include "thirdparty/Sophus/sophus/se3.hpp"
 
 #include "imgui/imgui.h"
 #include "imgui/imgui_impl_glfw.h"
