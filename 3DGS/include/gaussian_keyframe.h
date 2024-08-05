@@ -90,7 +90,7 @@ public:
     int camera_model_id_ = 0;
 
     std::string img_filename_;
-    cv::Mat img_undist_, img_auxiliary_undist_;
+    cv::Mat img_undist_;
     torch::Tensor original_image_; ///< image
     int image_width_;              ///< image
     int image_height_;             ///< image

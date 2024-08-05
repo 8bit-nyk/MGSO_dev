@@ -197,7 +197,7 @@ void GaussianMapper::run()
                 new_kf->setPose(
                     pose.unit_quaternion().cast<double>(),
                     pose.translation().cast<double>());
-                cv::Mat imgRGB_undistorted, imgAux_undistorted;
+                cv::Mat imgRGB_undistorted;
 
                 try {
                     // Camera
@@ -207,8 +207,6 @@ void GaussianMapper::run()
                     // Image (left if STEREO)
                     cv::Mat imgRGB = pKF->dI_c.clone();
                     camera.undistortImage(imgRGB, imgRGB_undistorted);
-                    // Auxiliary Image
-                    imgAux_undistorted = pKF->dI_c.clone();
 
                     new_kf->original_image_ =
                         tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
@@ -226,15 +224,7 @@ void GaussianMapper::run()
 
                 increaseKeyframeTimesOfUse(new_kf, newKeyframeTimesOfUse());
 
-                // Features
-                std::vector<float> pixels;
-                std::vector<float> pointsLocal;
-                pKF->GetKeypointInfo(pixels, pointsLocal, calib, firstPose);
-
-                new_kf->kps_pixel_ = std::move(pixels);
-                new_kf->kps_point_local_ = std::move(pointsLocal);
                 new_kf->img_undist_ = imgRGB_undistorted;
-                new_kf->img_auxiliary_undist_ = imgAux_undistorted;
 
                 for (dso::PointHessian* pMP : pKF->pointHessians){
                     Point3D point3D;
@@ -513,8 +503,8 @@ void GaussianMapper::trainForOneIteration()
 bool GaussianMapper::hasMetInitialMappingConditions()
 {
     if (!pSLAM_->isShutDown() &&
-        pSLAM_->GetNumKeyframes() >= min_num_initial_map_kfs_)
-        //&& pSLAM_->hasMappingOperation())
+        pSLAM_->GetNumKeyframes() >= min_num_initial_map_kfs_ &&
+        pSLAM_->hasMappingOperation())
         return true;
 
     bool conditions_met = false;
@@ -617,10 +607,6 @@ void GaussianMapper::handleNewKeyframe(
                 unsigned long/*CameraId*/,
                 Sophus::SE3d/*pose*/,
                 cv::Mat/*image*/,
-                bool/*isLoopClosure*/,
-                cv::Mat/*auxiliaryImage*/,
-                std::vector<float>,
-                std::vector<float>,
                 std::string> &kf)
 {
     std::shared_ptr<GaussianKeyframe> pkf =
@@ -632,23 +618,20 @@ void GaussianMapper::handleNewKeyframe(
     pkf->setPose(
         pose.unit_quaternion().cast<double>(),
         pose.translation().cast<double>());
-    cv::Mat imgRGB_undistorted, imgAux_undistorted;
+    cv::Mat imgRGB_undistorted;
 
     try {
         // Camera
         Camera& camera = scene_->cameras_.at(std::get<1>(kf));
         pkf->setCameraParams(camera);
 
-        // Image (left if STEREO)
+        // Image
         cv::Mat imgRGB = std::get<3>(kf);
         camera.undistortImage(imgRGB, imgRGB_undistorted);
-        // Auxiliary Image
-        cv::Mat imgAux = std::get<5>(kf);
-        imgAux_undistorted = imgAux;
 
         pkf->original_image_ =
             tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
-        pkf->img_filename_ = std::get<8>(kf);
+        pkf->img_filename_ = std::get<4>(kf);
         pkf->gaus_pyramid_height_ = camera.gaus_pyramid_height_;
         pkf->gaus_pyramid_width_ = camera.gaus_pyramid_width_;
         pkf->gaus_pyramid_times_of_use_ = kf_gaus_pyramid_times_of_use_;
@@ -666,9 +649,6 @@ void GaussianMapper::handleNewKeyframe(
 
     // Get dense point cloud from the new keyframe to accelerate training
     pkf->img_undist_ = imgRGB_undistorted;
-    pkf->img_auxiliary_undist_ = imgAux_undistorted;
-    pkf->kps_pixel_ = std::move(std::get<6>(kf));
-    pkf->kps_point_local_ = std::move(std::get<7>(kf));
 
     // Prepare multi resolution images for training
     if (device_type_ == torch::kCUDA) {
