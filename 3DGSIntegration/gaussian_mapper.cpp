@@ -16,12 +16,25 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+
 #include "3DGSIntegration/gaussian_mapper.h"
 
 #include "FullSystem/HessianBlocks.h"
 #include "util/globalCalib.h"
 
 
+
+/**
+ * @brief Construct a new Gaussian Mapper:: Gaussian Mapper object
+ * 
+ * @param pSLAM                         Pointer to DSO slam system
+ * @param globalCalib_                  Global calibration parameters
+ * @param gaussian_config_file_path     Path to the 3DGS yaml configuration file
+ * @param result_dir                    Path to the directory to save the 3DGS results
+ * @param seed 
+ * @param device_type 
+ */
 GaussianMapper::GaussianMapper(
     std::shared_ptr<dso::FullSystem> pSLAM,
     dso::Global_Calib& globalCalib_,
@@ -43,6 +56,7 @@ GaussianMapper::GaussianMapper(
         large_trans_th_(1e-2f),
         training_report_interval_(0)
 {
+    // =========================== Set up paths and configs =========================
     // Random seed
     std::srand(seed);
     torch::manual_seed(seed);
@@ -59,11 +73,13 @@ GaussianMapper::GaussianMapper(
         model_params_.data_device_ = "cpu";
     }
 
+    // Paths
     result_dir_ = result_dir;
     CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS(result_dir)
     config_file_path_ = gaussian_config_file_path;
     readConfigFromFile(gaussian_config_file_path);
 
+    // Background Colour
     std::vector<float> bg_color;
     if (model_params_.white_background_)
         bg_color = {1.0f, 1.0f, 1.0f};
@@ -74,16 +90,18 @@ GaussianMapper::GaussianMapper(
     
     override_color_ = torch::empty(0, torch::TensorOptions().device(device_type_));
 
+
+    // =========================== Set up Gaussian Mapper =========================
     // Initialize scene and model
     gaussians_ = std::make_shared<GaussianModel>(model_params_);
     scene_ = std::make_shared<GaussianScene>(model_params_);
 
-    // Mode
+    // Check SLAM point is valid
     if (!pSLAM) {
         return;
     }
 
-    // Sensors
+    // Sensor
     this->sensor_type_ = MONOCULAR;
 
     // Cameras
@@ -92,6 +110,7 @@ GaussianMapper::GaussianMapper(
         SLAM_im_size
     );
 
+    // Set up calibration
     dso::CalibHessian* calib = pSLAM->getCalibPtr();
 
     Camera camera;
@@ -103,7 +122,7 @@ GaussianMapper::GaussianMapper(
     float SLAM_cx = calib->cxl();
     float SLAM_cy = calib->cyl();
 
-    // Old K, i.e. K in SLAM
+    // Unscaled K
     cv::Mat K = (
         cv::Mat_<float>(3, 3)
             << SLAM_fx, 0.f, SLAM_cx,
@@ -113,7 +132,6 @@ GaussianMapper::GaussianMapper(
 
     camera.width_ = undistort_params.old_size_.width;
     float x_ratio = static_cast<float>(camera.width_) / undistort_params.old_size_.width;
-
     camera.height_ = undistort_params.old_size_.height;
     float y_ratio = static_cast<float>(camera.height_) / undistort_params.old_size_.height;
 
@@ -130,6 +148,7 @@ GaussianMapper::GaussianMapper(
     camera.params_[2]/*new cx*/= SLAM_cx * x_ratio;
     camera.params_[3]/*new cy*/= SLAM_cy * y_ratio;
 
+    // Scaled K
     cv::Mat K_new = (
         cv::Mat_<float>(3, 3)
             << camera.params_[0], 0.f, camera.params_[2],
@@ -140,6 +159,8 @@ GaussianMapper::GaussianMapper(
     // Undistortion
     if (this->sensor_type_ == MONOCULAR)
         undistort_params.dist_coeff_.copyTo(camera.dist_coeff_);
+
+    // Pass undistortion parameters
 
     camera.initUndistortRectifyMapAndMask(K, SLAM_im_size, K_new, true);
 
@@ -172,41 +193,50 @@ GaussianMapper::GaussianMapper(
     this->scene_->addCamera(camera);
 }
 
+/**
+ * @brief Main runner
+ * 
+ * This is run by the main 3DGS thread
+ * 
+ */
 void GaussianMapper::run()
 {
-        // First loop: Initial gaussian mapping
+    // First loop: Initial gaussian mapping
     while (!isStopped()) {
         // Check conditions for initial mapping
         if (hasMetInitialMappingConditions()) {
             printf("Starting 3DGS!\n");
-
             dso::CalibHessian* calib = pSLAM_->getCalibPtr();
             Sophus::SE3d firstPose = pSLAM_->firstPose;
 
             pSLAM_->clearMappingOperation();
 
             boost::unique_lock<boost::mutex> lock_mapping(pSLAM_->mapMutex);
+            
+            // Get keyframes
             std::vector<dso::FrameHessian*> vpKFs = pSLAM_->GetAllKeyFrames();
 
+            // For each given keyframe
             for (dso::FrameHessian* pKF : vpKFs){
                 std::shared_ptr<GaussianKeyframe> new_kf = std::make_shared<GaussianKeyframe>(pKF->frameID, getIteration());
                 new_kf->zfar_ = z_far_;
                 new_kf->znear_ = z_near_;
-                // Pose
+
+                // Get Pose
                 Sophus::SE3d pose = (pKF->shell->camToWorld).inverse();
                 new_kf->setPose(
                     pose.unit_quaternion().cast<double>(),
                     pose.translation().cast<double>());
                 cv::Mat imgRGB_undistorted;
 
+                // Get image
                 try {
                     // Camera
                     Camera& camera = scene_->cameras_.at(0);
                     new_kf->setCameraParams(camera);
 
-                    // Image (left if STEREO)
-                    cv::Mat imgRGB = pKF->dI_c.clone();
-                    camera.undistortImage(imgRGB, imgRGB_undistorted);
+                    // Image
+                    imgRGB_undistorted = pKF->dI_c.clone();
 
                     new_kf->original_image_ =
                         tensor_utils::cvMat2TorchTensor_Float32(imgRGB_undistorted, device_type_);
@@ -219,25 +249,23 @@ void GaussianMapper::run()
                     throw std::runtime_error("[GaussianMapper::run]KeyFrame Camera not found!");
                 }
                 
+                // Add the new keyframe to the scene
                 new_kf->computeTransformTensors();
                 scene_->addKeyframe(new_kf, &kfid_shuffled_);
-
-                increaseKeyframeTimesOfUse(new_kf, newKeyframeTimesOfUse());
-
                 new_kf->img_undist_ = imgRGB_undistorted;
 
+                // Record metric
+                increaseKeyframeTimesOfUse(new_kf, newKeyframeTimesOfUse());
+
+                // Add points to the scene
                 for (dso::PointHessian* pMP : pKF->pointHessians){
                     Point3D point3D;
                     Eigen::Vector3d pos = pMP->getWorldPosition(1 / calib->fxl(), 1 / calib->fyl(), 
 								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
 								pKF->shell->camToWorld);
-                    point3D.xyz_(0) = pos.x();
-                    point3D.xyz_(1) = pos.y();
-                    point3D.xyz_(2) = pos.z();
+                    point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
                     Eigen::Vector3f color = pMP->getColourRGB();
-                    point3D.color_(0) = color(0);
-                    point3D.color_(1) = color(1);
-                    point3D.color_(2) = color(2);
+                    point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
                     scene_->cachePoint3D(pMP->point_id, point3D);
                 }
             }
@@ -279,7 +307,7 @@ void GaussianMapper::run()
                 gaussians_->trainingSetup(opt_params_);
             }
 
-            // Invoke training once
+            // Invoke training
             trainForOneIteration();
 
             // Finish initial mapping loop
@@ -301,12 +329,13 @@ void GaussianMapper::run()
     while (!isStopped()) {
         // Check conditions for incremental mapping
         if (hasMetIncrementalMappingConditions()) {
+            // combineMappingOperations() gets the queued mapping operations from the SLAM system
             combineMappingOperations();
             if (cull_keyframes_)
                 cullKeyframes();
         }
 
-        // Invoke training once
+        // Invoke training
         trainForOneIteration();
 
         if (pSLAM_->isShutDown()) {
@@ -337,7 +366,7 @@ void GaussianMapper::run()
 
 
 /**
- * @brief The training iteration body
+ * @brief This invokes the 3DGS CUDA training process
  * 
  */
 void GaussianMapper::trainForOneIteration()
@@ -528,6 +557,7 @@ void GaussianMapper::cullKeyframes()
     std::vector<unsigned long> kfids_to_erase;
     std::size_t nkfs = scene_->keyframes().size();
     kfids_to_erase.reserve(nkfs);
+
     for (auto& kfit : scene_->keyframes()) {
         unsigned long kfid = kfit.first;
         if (kfids.find(kfid) == kfids.end()) {
@@ -601,6 +631,7 @@ void GaussianMapper::combineMappingOperations()
         }
     }
 }
+
 
 void GaussianMapper::handleNewKeyframe(
     std::tuple< unsigned long/*Id*/,

@@ -51,10 +51,13 @@
 #include "3DGS/include/gaussian_scene.h"
 #include "3DGS/include/gaussian_trainer.h"
 
+
+
 #define CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS(dir)                                       \
     if (!dir.empty() && !std::filesystem::exists(dir))                                      \
         if (!std::filesystem::create_directories(dir))                                      \
             throw std::runtime_error("Cannot create result directory at " + dir.string());
+
 
 struct UndistortParams
 {
@@ -77,8 +80,10 @@ enum SystemSensorType
     MONOCULAR = 1
 };
 
+
 struct VariableParameters
 {
+    // Can be changed during training
     float position_lr_init;
     float feature_lr;
     float opacity_lr;
@@ -96,6 +101,7 @@ struct VariableParameters
     bool do_gaus_pyramid_training;
     bool do_inactive_geo_densify;
 };
+
 
 class GaussianMapper
 {

@@ -253,7 +253,7 @@ void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 	float* temp = dI_c_data;
 	unsigned int j = 0;
 	for (unsigned int i = 0; i < globalCalib.hG[0] * globalCalib.wG[0]; i++){
-		temp[j] = b[i]/255; temp[j+1] = g[i]/255; temp[j+2] = r[i]/255;
+		temp[j] = b[i]/255.0; temp[j+1] = g[i]/255.0; temp[j+2] = r[i]/255.0;
 		j = j + 3;
 	}
 
