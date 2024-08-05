@@ -364,9 +364,6 @@ void GaussianMapper::trainForOneIteration()
 
     writeKeyframeUsedTimes(result_dir_ / "used_times");
 
-    // if (isdoingInactiveGeoDensify() && !viewpoint_cam->done_inactive_geo_densify_)
-    //     increasePcdByKeyframeInactiveGeoDensify(viewpoint_cam);
-
     int training_level = num_gaus_pyramid_sub_levels_;
     int image_height, image_width;
     torch::Tensor gt_image, mask;
@@ -672,8 +669,6 @@ void GaussianMapper::handleNewKeyframe(
     pkf->img_auxiliary_undist_ = imgAux_undistorted;
     pkf->kps_pixel_ = std::move(std::get<6>(kf));
     pkf->kps_point_local_ = std::move(std::get<7>(kf));
-    if (isdoingInactiveGeoDensify())
-        increasePcdByKeyframeInactiveGeoDensify(pkf);
 
     // Prepare multi resolution images for training
     if (device_type_ == torch::kCUDA) {

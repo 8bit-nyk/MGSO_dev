@@ -255,75 +255,6 @@ void GaussianMapper::increaseKeyframeTimesOfUse(
     pkf->remaining_times_of_use_ += times;
 }
 
-
-void GaussianMapper::increasePcdByKeyframeInactiveGeoDensify(
-    std::shared_ptr<GaussianKeyframe> pkf)
-{
-    torch::NoGradGuard no_grad;
-
-    Sophus::SE3f Twc = pkf->getPosef().inverse();
-
-    switch (this->sensor_type_)
-    {
-    case MONOCULAR:
-    {
-        assert(pkf->kps_pixel_.size() % 2 == 0);
-        int N = pkf->kps_pixel_.size() / 2;
-        torch::Tensor kps_pixel_tensor = torch::from_blob(
-            pkf->kps_pixel_.data(), {N, 2},
-            torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        torch::Tensor kps_point_local_tensor = torch::from_blob(
-            pkf->kps_point_local_.data(), {N, 3},
-            torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        torch::Tensor kps_has3D_tensor = torch::where(
-            kps_point_local_tensor.index({torch::indexing::Slice(), 2}) > 0.0f, true, false);
-
-        cv::cuda::GpuMat rgb_gpu;
-        rgb_gpu.upload(pkf->img_undist_);
-        torch::Tensor colors = tensor_utils::cvGpuMat2TorchTensor_Float32(rgb_gpu);
-        colors = colors.permute({1, 2, 0}).flatten(0, 1).contiguous();
-
-        auto result =
-            monocularPinholeInactiveGeoDensifyBySearchingNeighborhoodKeypoints(
-                kps_pixel_tensor, kps_has3D_tensor, kps_point_local_tensor, colors,
-                monocular_inactive_geo_densify_max_pixel_dist_, pkf->intr_, pkf->image_width_);
-        torch::Tensor& points3D_valid = std::get<0>(result);
-        torch::Tensor& colors_valid = std::get<1>(result);
-        // Transform points to the world coordinate
-        torch::Tensor Twc_tensor =
-            tensor_utils::EigenMatrix2TorchTensor(
-                Twc.matrix(), device_type_).transpose(0, 1);
-        transformPoints(points3D_valid, Twc_tensor);
-        // Add new points to the cache
-        if (depth_cached_ == 0) {
-            depth_cache_points_ = points3D_valid;
-            depth_cache_colors_ = colors_valid;
-        }
-        else {
-            depth_cache_points_ = torch::cat({depth_cache_points_, points3D_valid}, /*dim=*/0);
-            depth_cache_colors_ = torch::cat({depth_cache_colors_, colors_valid}, /*dim=*/0);
-        }
-    }
-    break;
-    default:
-    {
-        throw std::runtime_error("[Gaussian Mapper]Unsupported sensor type!");
-    }
-    break;
-    }
-
-    pkf->done_inactive_geo_densify_ = true;
-    ++depth_cached_;
-
-    if (depth_cached_ >= max_depth_cached_) {
-        depth_cached_ = 0;
-        // Add new points to the model
-        std::unique_lock<std::mutex> lock_render(mutex_render_);
-        gaussians_->increasePcd(depth_cache_points_, depth_cache_colors_, getIteration());
-    }
-}
-
-
 int GaussianMapper::getIteration()
 {
     std::unique_lock<std::mutex> lock_status(mutex_status_);
@@ -405,11 +336,6 @@ bool GaussianMapper::isdoingGausPyramidTraining()
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
     return do_gaus_pyramid_training_;
-}
-bool GaussianMapper::isdoingInactiveGeoDensify()
-{
-    std::unique_lock<std::mutex> lock(mutex_settings_);
-    return inactive_geo_densify_;
 }
 
 void GaussianMapper::setPositionLearningRateInit(const float lr)

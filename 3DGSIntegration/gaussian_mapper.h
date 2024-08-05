@@ -139,8 +139,7 @@ public:
     int stableNumIterExistence();
     bool isKeepingTraining();
     bool isdoingGausPyramidTraining();
-    bool isdoingInactiveGeoDensify();
-
+    
     void setPositionLearningRateInit(const float lr);
     void setFeatureLearningRate(const float lr);
     void setOpacityLearningRate(const float lr);
@@ -187,11 +186,6 @@ protected:
     void increaseKeyframeTimesOfUse(std::shared_ptr<GaussianKeyframe> pkf, int times);
     void cullKeyframes();
 
-    void increasePcdByKeyframeInactiveGeoDensify(
-        std::shared_ptr<GaussianKeyframe> pkf);
-
-    // bool needInterruptTraining();
-    // void setInterruptTraining(const bool interrupt_training);
 
     void recordKeyframeRendered(
         torch::Tensor &rendered,
