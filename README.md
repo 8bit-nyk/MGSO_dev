@@ -22,7 +22,6 @@ Required, install with
 It might be necessary to install boost@1.60 instead of the newest boost, in order for the used GTSAM version to work.
 
 
-
 ##### GTSAM (required).
 Build from source with
 
@@ -34,6 +33,12 @@ Build from source with
     cmake -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON -DGTSAM_USE_SYSTEM_EIGEN=ON -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF ..
     make -j
     sudo make install
+
+
+### CUDA and CuDNN
+Install the CUDA and CuDNN versions that work for your machine.
+Note that this repo has only been tested for CUDA 11.8.
+If the original 3D Gaussian Splatting repo and OpenCV 4 compiles with your CUDA, your CUDA should work with this repo.
 
 
 ### LibTorch
@@ -53,7 +58,7 @@ set(Torch_DIR ./the_path_to_where_you_extracted_LibTorch/libtorch/share/cmake/To
 
 
 ### OpenCV 4 with opencv_contrib and CUDA
-Most OpenCV 4 versions should work
+Most OpenCV 4 versions should work. This repo has been tested with OpenCV 4.70 and 4.80. Make sure the openCV version is compatible with the CUDA and CuDNN version being used. CUDA and cuDNN versions that are too high, around CUDA 12.4 and cuDNN 9.0, are known to have issues with OpenCV 4.
 
 Take version 4.7.0 with CUDA-11.8 as an example. Look into [OpenCV realeases](https://github.com/opencv/opencv/releases) and [opencv_contrib](https://github.com/opencv/opencv_contrib/tags), you will find [OpenCV 4.7.0](https://github.com/opencv/opencv/archive/refs/tags/4.7.0.tar.gz) and the corresponding [opencv_contrib 4.7.0](https://github.com/opencv/opencv_contrib/archive/refs/tags/4.7.0.tar.gz), download them to the same directory (for example, `~/opencv`) and extract them. Then open a terminal and run:
 ```
