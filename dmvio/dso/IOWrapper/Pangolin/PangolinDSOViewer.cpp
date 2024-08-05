@@ -660,11 +660,11 @@ void PangolinDSOViewer::pushLiveFrame(FrameHessian* image)
 				image->dI[i][0]*0.8 > 255.0f ? 255.0 : image->dI[i][0]*0.8;
 	} else {
 		for(int i=0;i<h*w;i++){
-			internalVideoImg->data[i][0] = image->dI_c_data[i*3]*0.8 > 255.0f ? 
+			internalVideoImg->data[i][2] = image->dI_c_data[i*3]*0.8 > 255.0f ? 
 				255 : static_cast<unsigned char>(image->dI_c_data[i*3]*0.8);
 			internalVideoImg->data[i][1] = image->dI_c_data[i*3+1]*0.8 > 255.0f ? 
 				255 : static_cast<unsigned char>(image->dI_c_data[i*3+1]*0.8);
-			internalVideoImg->data[i][2] = image->dI_c_data[i*3+2]*0.8 > 255.0f ? 
+			internalVideoImg->data[i][0] = image->dI_c_data[i*3+2]*0.8 > 255.0f ? 
 				255 : static_cast<unsigned char>(image->dI_c_data[i*3+2]*0.8);
 		}
 	}
