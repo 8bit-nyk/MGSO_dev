@@ -248,42 +248,6 @@ void FrameHessian::makeImages(float* color, CalibHessian* HCalib)
 	}
 }
 
-/**
- * @brief For 3DGS
- * 
- * @param pixelsUndist 
- * @param pointsLocal 
- */
-void FrameHessian::GetKeypointInfo(
-    std::vector<float> &pixelsUndist,
-    std::vector<float> &pointsLocal,
-	CalibHessian* HCalib,
-	const Sophus::SE3d& firstPose)
-{
-	unsigned int N = pointHessians.size();
-
-    pixelsUndist.clear();
-    pixelsUndist.reserve(N * 2);
-    pointsLocal.clear();
-    pointsLocal.reserve(N * 3);
-
-    for(int i = 0; i < N; ++i)
-    {
-        pixelsUndist.push_back(pointHessians[i]->u);
-        pixelsUndist.push_back(pointHessians[i]->v);
-
-		float x = (pointHessians[i]->u * (1 / HCalib->fxl()) + (-HCalib->cxl() / HCalib->fxl())) / pointHessians[i]->idepth_scaled;
-		float y = (pointHessians[i]->v * (1 / HCalib->fyl()) + (-HCalib->cyl() / HCalib->fyl())) / pointHessians[i]->idepth_scaled;
-		float z = (1 + 2 * (1 / HCalib->fxl())) / pointHessians[i]->idepth_scaled;
-
-		Eigen::Vector4d camPoint(x, y, z, 1.f);
-
-		pointsLocal.push_back(camPoint[0]);
-		pointsLocal.push_back(camPoint[1]);
-		pointsLocal.push_back(camPoint[2]);
-    }
-}
-
 void FrameHessian::makeColourImages(float* r, float* g ,float* b)
 {
 	float* temp = dI_c_data;
