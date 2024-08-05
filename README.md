@@ -1,4 +1,4 @@
-<h1 align="center">DM-VIO: Delayed Marginalization<br/> Visual-Inertial Odometry </h1>
+<h1 align="center">GSO <br/> Visual-Inertial 3DGS Odometry </h1>
 
 <p align="center">
 <a href="https://vision.in.tum.de/_media/research/vslam/dm-vio/dm-vio.pdf">Paper</a> | <a href="https://youtu.be/7iep3BvcJPU">Video</a> | <a href="http://vision.in.tum.de/dm-vio">Project Page</a>
@@ -30,20 +30,19 @@ When using this project in academic work, please consider citing:
 
 ### 2. Installation
 
-	git clone https://github.com/lukasvst/dm-vio.git
+	git clone https://github.com/ekasilicon14/gso
 
-The following instructions have been tested with Ubuntu 20.04.
-The system is also known to work well on Ubuntu 16.04, 18.04 and MacOS Big Sur (only Intel Macs have been tested so far).
+The following instructions have been tested with Ubuntu 22.04.
 
 #### 2.1 Required Dependencies 
 
-##### Suitesparse, Eigen3, Boost, yaml-cpp (required).
+##### Suitesparse, Eigen3, Boost, yaml-cpp, json-cpp, opengl(required).
 Required, install with
 
-    sudo apt-get install cmake libsuitesparse-dev libeigen3-dev libboost-all-dev libyaml-cpp-dev
+    sudo apt-get install cmake libsuitesparse-dev libeigen3-dev libboost-all-dev libyaml-cpp-dev libjsoncpp-dev libopengl-dev libglfw3-dev libglm-dev mesa-utils
 
-On MacOS we recommend Homebrew to install the dependencies. It might be necessary
-to install boost@1.60 instead of the newest boost, in order for the used GTSAM version to work.
+It might be necessary to install boost@1.60 instead of the newest boost, in order for the used GTSAM version to work.
+
 
 
 ##### GTSAM (required).
@@ -58,14 +57,47 @@ Build from source with
     make -j
     sudo make install
 
-(Note: It seems like the keyframe operations are 2-3% slower with this GTSAM version compared to an older commit. To 
-reproduce the realtime paper results you should use commit `a738529af9754c7a085903f90ae8559bbaa82e75` of GTSAM).
 
-##### OpenCV.
-Used to read, write and display images.
-Install with
+### Using LibTorch
+***The supported LibTorch version is up to 2.1.2***.
+If you do not have the LibTorch installed in the system search paths for CMake you need to add one line before `find_package(Torch REQUIRED)` of `CMakeLists.txt`:
 
-	sudo apt-get install libopencv-dev
+[Option 1] You can download the libtorch, e.g., [cu118](https://download.pytorch.org/libtorch/cu118) and then extract them to the folder `./the_path_to_where_you_extracted_LibTorch`. 
+```
+# In a Terminal
+wget https://download.pytorch.org/libtorch/cu118/libtorch-cxx11-abi-shared-with-deps-2.0.1%2Bcu118.zip -O libtorch-cu118.zip
+unzip libtorch-cu118.zip -d ./the_path_to_where_you_extracted_LibTorch
+rm libtorch-cu118.zip
+
+# In CMakeLists.txt
+set(Torch_DIR ./the_path_to_where_you_extracted_LibTorch/libtorch/share/cmake/Torch)
+```
+
+
+### OpenCV4 with opencv_contrib and CUDA
+Take version 4.7.0 for example, look into [OpenCV realeases](https://github.com/opencv/opencv/releases) and [opencv_contrib](https://github.com/opencv/opencv_contrib/tags), you will find [OpenCV 4.7.0](https://github.com/opencv/opencv/archive/refs/tags/4.7.0.tar.gz) and the corresponding [opencv_contrib 4.7.0](https://github.com/opencv/opencv_contrib/archive/refs/tags/4.7.0.tar.gz), download them to the same directory (for example, `~/opencv`) and extract them. Then open a terminal and run:
+```
+cd ~/opencv
+cd opencv-4.7.0/
+mkdir build
+cd build
+
+# The build options we used in our tests:
+cmake -DCMAKE_BUILD_TYPE=RELEASE -DWITH_CUDA=ON -DWITH_CUDNN=ON -DOPENCV_DNN_CUDA=ON -DWITH_NVCUVID=ON -DCUDA_TOOLKIT_ROOT_DIR=/usr/local/cuda-11.8 -DOPENCV_EXTRA_MODULES_PATH="../../opencv_contrib-4.7.0/modules" -DBUILD_TIFF=ON -DBUILD_ZLIB=ON -DBUILD_JASPER=ON -DBUILD_CCALIB=ON -DBUILD_JPEG=ON -DWITH_FFMPEG=ON ..
+
+# Take a moment to check the cmake output, see if there are any packages needed by OpenCV but not installed on your device
+
+make -j8
+# NOTE: We found that the compilation of OpenCV may stuck at 99%, this may be caused by the final linking process. We just waited for a while until it was completed and exited without errors.
+```
+To install OpenCV into the system path:
+```
+sudo make install
+```
+If you prefer installing OpenCV to a custom path by adding `-DCMAKE_INSTALL_PREFIX=/your_preferred_path` option to the `cmake` command, remember to help Photo-SLAM find OpenCV by adding additional cmake options. Otherwise, you can also add the following line to `CMakeLists.txt`, `ORB-SLAM3/CMakeLists.txt` and `ORB-SLAM3/Thirdparty/DBoW2/CMakeLists.txt`, just like what we did for LibTorch.
+```
+set(OpenCV_DIR /your_preferred_path/lib/cmake/opencv4)
+```
 
 
 ##### Pangolin.
@@ -91,9 +123,6 @@ Install from [https://github.com/stevenlovegrove/Pangolin](https://github.com/st
 This is necessary for the live demo for Realsense cameras. See 
 [doc/RealsenseLiveVersion.md](doc/RealsenseLiveVersion.md) for details
 
-##### GTest (optional).
-For running tests, install with `git submodule update --init`.
-
 ##### ziplib (optional).
 Used to read datasets with images as .zip.
 See [src/dso/README.md](src/dso/README.md) for instructions.
@@ -101,9 +130,10 @@ See [src/dso/README.md](src/dso/README.md) for instructions.
 ##### sse2neon (required for ARM builds).
 After cloning, run `git submodule update --init` to include this. 
 
+
 #### 2.3 Build
 
-    cd dm-vio
+    cd gso
     mkdir build
     cd build
     cmake ..
@@ -113,7 +143,7 @@ This compiles `dmvio_dataset` to run DM-VIO on datasets (needs both OpenCV and P
 It also compiles the library `libdmvio.a`, which other projects can link to.
 
 #### Trouble-Shooting
-The project is based on DSO and only has two additional dependencies with GTSAM and yaml-cpp.
+The project is based on DSO.
 In case of problems with compilation we recommend trying to compile https://github.com/JakobEngel/dso 
 first and seeing if it works. 
 
