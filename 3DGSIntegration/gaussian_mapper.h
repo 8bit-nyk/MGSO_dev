@@ -144,6 +144,7 @@ public:
     int newKeyframeTimesOfUse();
     int stableNumIterExistence();
     bool isKeepingTraining();
+    void setKeepTrainingTrue();
     bool isdoingGausPyramidTraining();
     
     void setPositionLearningRateInit(const float lr);

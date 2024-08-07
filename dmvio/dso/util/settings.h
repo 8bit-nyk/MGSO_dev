@@ -213,7 +213,8 @@ struct GlobalSettings{
 
     bool setting_debugSaveImages = false;
     bool settings_no_multiThreading = false;
-    bool setting_disableAllDisplay = false;
+    bool setting_disableAllDisplay = true;
+    bool setting_use3DGS = false;
     bool setting_outputPC = false;
     bool setting_logStuff = true;
 

@@ -68,7 +68,7 @@ std::string gtFile = "";
 std::string source = "";
 std::string imuFile = "";
 std::string gaussian_cfg = "";
-std::string gs_output_dir = "";
+bool pauseEnd = false;
 
 bool reverse = false;
 int start = 0;
@@ -365,20 +365,13 @@ void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWr
         tmlog.close();
     }
 
-
     // Clean up
-    for(IOWrap::Output3DWrapper* ow : fullSystem->outputWrapper)
-    {
-        ow->join();
+    if(!pauseEnd){
+        for(IOWrap::Output3DWrapper* ow : fullSystem->outputWrapper)
+        {
+            ow->join();
+        }
     }
-
-    printf("DELETE FULLSYSTEM!\n");
-    fullSystem.reset();
-
-    printf("DELETE READER!\n");
-    delete reader;
-
-    printf("EXIT NOW!\n");
 }
 
 
@@ -392,6 +385,7 @@ int main(int argc, char** argv)
 
     bool use16Bit = false;
     bool useColour = false;
+    bool GSGUI = true;
 
     // Hanlde settings and command inputs
     auto settingsUtil = std::make_shared<dmvio::SettingsUtil>();
@@ -399,17 +393,21 @@ int main(int argc, char** argv)
     // Dataset specific arguments
     // cmd line handling is done by cxxopt
     settingsUtil->registerArg("files", source, "f", "Inputted file directory in alphabetical order", "");
+    settingsUtil->registerArg("imuFile", imuFile, "i", "Inputted IMU file directory", "");
+    settingsUtil->registerArg("gtFile", gtFile, "t", "Inputted groundtruth file directory", "");
+
     settingsUtil->registerArg("start", start, "s", "Start frame", std::to_string(start));
     settingsUtil->registerArg("end", end, "e", "End frame", std::to_string(end));
-    settingsUtil->registerArg("imuFile", imuFile, "i", "Inputted IMU file directory", "");
-    settingsUtil->registerArg("gauss", gaussian_cfg, "a", "Config for 3DGS system", "");
-    settingsUtil->registerArg("gsout", gs_output_dir, "A", "Output for 3DGS system", "");
-    settingsUtil->registerArg("gtFile", gtFile, "t", "Inputted groundtruth file directory", "");
-    settingsUtil->registerArg("sampleoutput", useSampleOutput, "o", "Use custom sample output. Default is pangolin GUI", useSampleOutput ? "1" : "0");
     settingsUtil->registerArg("reverse", reverse, "r", "Reverse frames", reverse ? "1" : "0");
     settingsUtil->registerArg("use16Bit", use16Bit, "b", "16 Bit image input", use16Bit ? "1" : "0");
     settingsUtil->registerArg("useColour", useColour, "c", "Colour image input", useColour ? "1" : "0");
+
     settingsUtil->registerArg("maxPreloadImages", maxPreloadImages);
+    settingsUtil->registerArg("sampleoutput", useSampleOutput);
+
+    settingsUtil->registerArg("gauss", gaussian_cfg, "G", "Config for 3DGS system", "");
+    settingsUtil->registerArg("3DGSgui", GSGUI, "D", "Turn 3DGS gui on or off", GSGUI ? "1" : "0");
+    settingsUtil->registerArg("pauseEnd", pauseEnd, "E", "Pause at end", pauseEnd ? "1" : "0");
 
     // Create Settings files.
     mainSettings.registerArgs(*settingsUtil, globalSettings);
@@ -478,16 +476,21 @@ int main(int argc, char** argv)
     std::shared_ptr<ImGuiViewer> pViewer;
 
     // Create GaussianMapper
-    if(!gaussian_cfg.empty() && !gs_output_dir.empty()){
+    if(!gaussian_cfg.empty()){
+        globalSettings.setting_use3DGS = true;
         std::filesystem::path gaussian_cfg_path(gaussian_cfg);
+        std::string output_path = "./3DGS_Output/" + imuSettings.resultsPrefix;
         pGausMapper = std::make_shared<GaussianMapper>(
-            fullSystem, globalCalib, gaussian_cfg_path, gs_output_dir, 0, device_type);
+            fullSystem, globalCalib, gaussian_cfg_path, output_path, 0, device_type);
 
-    // Create Gaussian Viewer
-        pViewer = std::make_shared<ImGuiViewer>(pGausMapper);
+        if (GSGUI){
+            // Create Gaussian Viewer
+            pViewer = std::make_shared<ImGuiViewer>(pGausMapper);
 
-        training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
-        viewer_thd = boost::thread(boost::bind(&ImGuiViewer::run, pViewer.get()));
+            training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
+            viewer_thd = boost::thread(boost::bind(&ImGuiViewer::run, pViewer.get()));
+            if(pauseEnd) pGausMapper->setKeepTrainingTrue();
+        }
     }   
 
 
@@ -502,22 +505,35 @@ int main(int argc, char** argv)
 
         // THIS IS WHERE THE VIEWER IS STARTED
         viewer->run();
-
-        delete viewer;
-
         // Make sure that the destructor of FullSystem, etc. finishes, so all log files are properly flushed.
         runThread.join();
+
+        if (fullSystem)
+        {
+            for(IOWrap::Output3DWrapper* ow : fullSystem->outputWrapper)
+            {
+                if(pauseEnd) ow->join();
+                delete ow;
+            }
+        }
     }else
     {
          // THIS IS WHERE THE MAIN THREAD IS RUN
         run(fullSystem, reader, 0);
     }
 
-    if(!gaussian_cfg.empty() && !gs_output_dir.empty()){
-        viewer_thd.join();
+    printf("DELETE FULLSYSTEM!\n");
+    fullSystem.reset();
+
+    printf("DELETE READER!\n");
+    delete reader;
+
+    if(globalSettings.setting_use3DGS == true){
         training_thd.join();
+        if (GSGUI) viewer_thd.join();
     }
 
-    fullSystem.reset();
+    printf("EXIT NOW!\n");
+
     return 0;
 }

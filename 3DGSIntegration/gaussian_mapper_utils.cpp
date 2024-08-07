@@ -332,6 +332,10 @@ bool GaussianMapper::isKeepingTraining()
     std::unique_lock<std::mutex> lock(mutex_settings_);
     return keep_training_;
 }
+void GaussianMapper::setKeepTrainingTrue()
+{
+    keep_training_=true;
+}
 bool GaussianMapper::isdoingGausPyramidTraining()
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);

@@ -64,7 +64,7 @@ namespace GS
     public:
         void reserveKeyFrames(const std::size_t nKFs)
         {
-            mvAssociatedKeyFrames.reserve(nKFs);
+            if(nKFs>0) mvAssociatedKeyFrames.reserve(nKFs);
         }
 
         void addKeyFrame(dso::FrameHessian* pKF, Sophus::SE3d firstFrame)
@@ -94,8 +94,10 @@ namespace GS
         void reserveMapPoints(const std::size_t nMPs)
         {
             int length = nMPs * 3;
-            std::get<0>(mvAssociatedMapPoints).reserve(length);
-            std::get<1>(mvAssociatedMapPoints).reserve(length);
+            if (length > 0){
+                std::get<0>(mvAssociatedMapPoints).reserve(length);
+                std::get<1>(mvAssociatedMapPoints).reserve(length);
+            }
         }
 
         void addMapPoint(dso::Point* p, Sophus::SE3d fPcamToWorld)

@@ -1255,6 +1255,8 @@ void FullSystem::flagPointsForRemoval()
  */
 void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData* imuData, dmvio::GTData* gtData)
 {
+	if(shutDown) return;
+
     // Measure Time of the time measurement.
     dmvio::TimeMeasurement timeMeasurementMeasurement("timeMeasurement");
     dmvio::TimeMeasurement timeMeasurementZero("zero");
@@ -2048,23 +2050,26 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
         imuIntegration->finishKeyframeOperations(fh->shell->id);
     }
 
+	if(globalSettings.setting_use3DGS){
+		if(frameHessians.size()>0 && PointHessian::instanceCounter>0){
+			GS::MappingOperation opr(&Hcalib, GS::MappingOperation::OprType::LocalMappingBA);
 
-	GS::MappingOperation opr(&Hcalib, GS::MappingOperation::OprType::LocalMappingBA);
+			opr.reserveKeyFrames(frameHessians.size());
+			opr.reserveMapPoints(PointHessian::instanceCounter);
 
-	opr.reserveKeyFrames(frameHessians.size());
-	opr.reserveMapPoints(PointHessian::instanceCounter);
-
-	for(FrameHessian* fh : frameHessians){
-		opr.addKeyFrame(fh, firstPose);
-		for (PointHessian* pMP : fh->pointHessians){
-			if (!pMP->isRetrived()) {
-				pMP->setRetrived(true);
-				opr.addMapPoint(pMP, fh->shell->camToWorld);
+			for(FrameHessian* fh : frameHessians){
+				opr.addKeyFrame(fh, firstPose);
+				for (PointHessian* pMP : fh->pointHessians){
+					if (!pMP->isRetrived()) {
+						pMP->setRetrived(true);
+						opr.addMapPoint(pMP, fh->shell->camToWorld);
+					}
+				}
 			}
+
+			pushMappingOperation(opr);
 		}
 	}
-
-	pushMappingOperation(opr);
 	
 }
 

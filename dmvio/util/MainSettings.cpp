@@ -123,21 +123,22 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
 {
     // The DM-VIO settings can also be set with commandline arguments (and also with the yaml settings file)
     set.registerArg("vignette", vignette, "V", "Photometric calibration vignette file path", "");
-    set.registerArg("gamma", gammaCalib, "G", "Photometric calibration gamma file path", "");
+    set.registerArg("gamma", gammaCalib, "A", "Photometric calibration gamma file path", "");
     set.registerArg("calib", calib, "C", "Camera calibration file path", "");
     set.registerArg("imuCalib", imuCalibFile, "I", "IMU calibration file path", "");
-    set.registerArg("speed", playbackSpeed, "S", "Playback speed", std::to_string(playbackSpeed));
-    set.registerArg("preload", preload);
+    set.registerArg("settingsFile", settingsFile, "F", "Settings file", "");
 
     // These are mostly the original DSO commandline arguments which also work for DM-VIO
+    set.registerArg("speed", playbackSpeed, "S", "Playback speed", std::to_string(playbackSpeed));
     set.registerArg("quiet", setting_debugout_runquiet, "q", "Turn console text output off", setting_debugout_runquiet ? "1" : "0");
-    set.registerArg("nolog", globalSettings.setting_logStuff, "n", "Turn logging off", globalSettings.setting_logStuff ? "1" : "0");
-    set.registerArg("nogui", globalSettings.setting_disableAllDisplay, "g", "Turn gui output off", globalSettings.setting_disableAllDisplay ? "1" : "0");
+    set.registerArg("nogui", globalSettings.setting_disableAllDisplay, "d", "Turn gui output off", globalSettings.setting_disableAllDisplay ? "1" : "0");
     set.registerArg("outPC", globalSettings.setting_outputPC, "p", "Output point cloud", globalSettings.setting_outputPC ? "1" : "0");
-    set.registerArg("save", globalSettings.setting_debugSaveImages, "v", "Save data", globalSettings.setting_debugSaveImages ? "1" : "0");
     set.registerArg("mode", mode, "m", "Photometric mode (1=full, 2=no calibration, 3=Synthetic, 4=none)", "0");
     set.registerArg("nomt", globalSettings.settings_no_multiThreading, "M", "Turn multithreading off", "0");
-    set.registerArg("settingsFile", settingsFile, "F", "Settings file", "");
+
+    set.registerArg("preload", preload);
+    set.registerArg("nolog", globalSettings.setting_logStuff);
+    set.registerArg("save", globalSettings.setting_debugSaveImages);
 
     // Register global settings
     // Mainly changed using the settings file
