@@ -183,9 +183,9 @@ PC_output FullSystem::createPCOutput(Point* p, SE3 camToWorld)
 	tmp_point_output.z = worldPoint[2];
 
 	Eigen::Vector3f color = p->getColourRGB();
-	tmp_point_output.r = static_cast<unsigned char>(color[0]);
-	tmp_point_output.g = static_cast<unsigned char>(color[1]);
-	tmp_point_output.b = static_cast<unsigned char>(color[2]);
+	tmp_point_output.r = static_cast<unsigned char>(255.0f*color[0]);
+	tmp_point_output.g = static_cast<unsigned char>(255.0f*color[1]);
+	tmp_point_output.b = static_cast<unsigned char>(255.0f*color[2]);
 
 	return tmp_point_output;
 }

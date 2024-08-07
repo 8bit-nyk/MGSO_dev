@@ -134,9 +134,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -162,9 +162,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -190,9 +190,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -218,9 +218,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -246,9 +246,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -274,9 +274,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -302,9 +302,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -330,9 +330,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}
@@ -358,9 +358,9 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 			pc[numSparsePoints].color[i] = p->color[i];
 			if(p->colourValid){
 				pc[numSparsePoints].colourValid = true;
-				pc[numSparsePoints].color_r[i] = p->colour3[i][0];
-				pc[numSparsePoints].color_g[i] = p->colour3[i][1];
-				pc[numSparsePoints].color_b[i] = p->colour3[i][2];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][2];
 			} else {
 				pc[numSparsePoints].colourValid = false;
 			}

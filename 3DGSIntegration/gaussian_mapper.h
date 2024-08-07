@@ -181,10 +181,6 @@ protected:
                                       unsigned long,
                                       Sophus::SE3d,
                                       cv::Mat,
-                                      bool,
-                                      cv::Mat,
-                                      std::vector<float>,
-                                      std::vector<float>,
                                       std::string> &kf);
     void generateKfidRandomShuffle();
     std::shared_ptr<GaussianKeyframe> useOneRandomSlidingWindowKeyframe();
