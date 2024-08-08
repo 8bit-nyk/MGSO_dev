@@ -150,22 +150,22 @@ target_link_libraries(cuda_rasterizer
 
 # 3DGS GUI
 add_library(imgui SHARED
-	${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imconfig.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_demo.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_draw.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_impl_glfw.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_impl_glfw.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_impl_opengl3_loader.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_impl_opengl3.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_impl_opengl3.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_internal.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_tables.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui_widgets.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui.cpp
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imgui.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imstb_rectpack.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imstb_textedit.h
-    ${PROJECT_SOURCE_DIR}/thirdparty/viewer/imgui/imstb_truetype.h)
+	3DGSviewer/imgui/imconfig.h
+    3DGSviewer/imgui/imgui_demo.cpp
+    3DGSviewer/imgui/imgui_draw.cpp
+    3DGSviewer/imgui/imgui_impl_glfw.cpp
+    3DGSviewer/imgui/imgui_impl_glfw.h
+    3DGSviewer/imgui/imgui_impl_opengl3_loader.h
+    3DGSviewer/imgui/imgui_impl_opengl3.cpp
+    3DGSviewer/imgui/imgui_impl_opengl3.h
+    3DGSviewer/imgui/imgui_internal.h
+    3DGSviewer/imgui/imgui_tables.cpp
+    3DGSviewer/imgui/imgui_widgets.cpp
+    3DGSviewer/imgui/imgui.cpp
+    3DGSviewer/imgui/imgui.h
+    3DGSviewer/imgui/imstb_rectpack.h
+    3DGSviewer/imgui/imstb_textedit.h
+    3DGSviewer/imgui/imstb_truetype.h)
 target_link_libraries(imgui glfw OpenGL::GL)
 
 

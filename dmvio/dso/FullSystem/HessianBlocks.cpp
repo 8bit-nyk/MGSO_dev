@@ -45,7 +45,7 @@ namespace dso
  * @param rawPoint 
  */
 PointHessian::PointHessian(const ImmaturePoint* const rawPoint, GlobalSettings& globalSettings_):
-globalSettings(globalSettings_)
+globalSettings(globalSettings_), Point()
 {
 	instanceCounter++;
 	point_id = totalInstantCounter;

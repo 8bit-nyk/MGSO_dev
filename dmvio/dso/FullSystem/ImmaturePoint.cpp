@@ -46,7 +46,7 @@ namespace dso
  * @param globalSettings_ 
  */
 ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHessian* host_, float type, CalibHessian* HCalib, GlobalSettings& globalSettings_)
-: globalSettings(globalSettings_), globalCalib(globalCalib_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED)
+: globalSettings(globalSettings_), globalCalib(globalCalib_), host(host_), my_type(type), idepth_min(0), idepth_max(NAN), lastTraceStatus(IPS_UNINITIALIZED), Point()
 {
 	u = u_;
 	v = v_;
@@ -73,9 +73,9 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
 			int u_int = static_cast<int>(u);
 			int v_int = static_cast<int>(v);
 			unsigned int index = (v_int*wG0+u_int)*3;
-			colour3[idx][2]	= host->dI_c_data[index]; 
+			colour3[idx][0]	= host->dI_c_data[index]; 
 			colour3[idx][1] = host->dI_c_data[index+1]; 
-			colour3[idx][0]	= host->dI_c_data[index+2];
+			colour3[idx][2]	= host->dI_c_data[index+2];
 		}
 
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}

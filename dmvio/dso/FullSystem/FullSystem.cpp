@@ -69,6 +69,8 @@ namespace dso
 
 int FrameHessian::instanceCounter=0;
 int PointHessian::instanceCounter=0;
+unsigned long Point::totalPointInstantCounter=0;
+unsigned int Point::pointInstantCounter = 0;
 unsigned long PointHessian::totalInstantCounter=0;
 int CalibHessian::instanceCounter=0;
 float ImmaturePoint::avg_idepth=0.0f;
@@ -268,6 +270,8 @@ void FullSystem::fullReset()
 
 	FrameHessian::instanceCounter=0;
 	PointHessian::instanceCounter=0;
+	Point::totalPointInstantCounter=0;
+	Point::pointInstantCounter = 0;
 	PointHessian::totalInstantCounter=0;
 	CalibHessian::instanceCounter=0;
 	ImmaturePoint::avg_idepth=0.0f;
@@ -2055,7 +2059,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 			GS::MappingOperation opr(&Hcalib, GS::MappingOperation::OprType::LocalMappingBA);
 
 			opr.reserveKeyFrames(frameHessians.size());
-			opr.reserveMapPoints(PointHessian::instanceCounter);
+			opr.reserveMapPoints(Point::pointInstantCounter);
 
 			for(FrameHessian* fh : frameHessians){
 				opr.addKeyFrame(fh, firstPose);
@@ -2063,6 +2067,18 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 					if (!pMP->isRetrived()) {
 						pMP->setRetrived(true);
 						opr.addMapPoint(pMP, fh->shell->camToWorld);
+					}
+				}
+				for (ImmaturePointHessian* IpMP : fh->immatureHessians){
+					if (!IpMP->isRetrived()) {
+						IpMP->setRetrived(true);
+						opr.addMapPoint(IpMP, fh->shell->camToWorld);
+					}
+				}
+				for (ImmaturePoint* ImP : fh->immaturePointsStatic){
+					if (!ImP->isRetrived()) {
+						ImP->setRetrived(true);
+						opr.addMapPoint(ImP, fh->shell->camToWorld);
 					}
 				}
 			}

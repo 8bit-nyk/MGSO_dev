@@ -266,8 +266,28 @@ void GaussianMapper::run()
                     point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
                     Eigen::Vector3f color = pMP->getColourRGB();
                     point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
-                    scene_->cachePoint3D(pMP->point_id, point3D);
+                    scene_->cachePoint3D(pMP->totalPointID, point3D);
                 }
+                for (dso::ImmaturePointHessian* IpMP : pKF->immatureHessians){
+					Point3D point3D;
+                    Eigen::Vector3d pos = IpMP->getWorldPosition(1 / calib->fxl(), 1 / calib->fyl(), 
+								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
+								pKF->shell->camToWorld);
+                    point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
+                    Eigen::Vector3f color = IpMP->getColourRGB();
+                    point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
+                    scene_->cachePoint3D(IpMP->totalPointID, point3D);
+				}
+				for (dso::ImmaturePoint* ImP : pKF->immaturePointsStatic){
+					Point3D point3D;
+                    Eigen::Vector3d pos = ImP->getWorldPosition(1 / calib->fxl(), 1 / calib->fyl(), 
+								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
+								pKF->shell->camToWorld);
+                    point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
+                    Eigen::Vector3f color = ImP->getColourRGB();
+                    point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
+                    scene_->cachePoint3D(ImP->totalPointID, point3D);
+				}
             }
             
 

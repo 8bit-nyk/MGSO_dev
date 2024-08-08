@@ -25,6 +25,7 @@ static void glfw_error_callback(int error, const char* description)
 }
 
 ImGuiViewer::ImGuiViewer(
+    dso::IOWrap::ImguiBrigeViewer* GSviewer_,
     std::shared_ptr<GaussianMapper> pGausMapper,
     bool training)
     : glfw_window_width_(1600),
@@ -34,6 +35,7 @@ ImGuiViewer::ImGuiViewer(
       training_panel_height_(440),
       camera_panel_height_(144),
       SLAM_image_viewer_scale_(1.0f),
+      GSviewer(GSviewer_),
       training_(training)
 {
     this->pGausMapper_ = pGausMapper;
@@ -128,7 +130,7 @@ void ImGuiViewer::run()
 
     // Create window with graphics context
     GLFWwindow* window =
-        glfwCreateWindow(1600, 900,
+        glfwCreateWindow(glfw_window_width_, glfw_window_height_,
                          "Photo-SLAM", nullptr, nullptr);
     if (window == nullptr)
         throw std::runtime_error("[ImGuiViewer]Fails to create window!");

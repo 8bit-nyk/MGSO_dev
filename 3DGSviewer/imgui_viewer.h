@@ -23,6 +23,8 @@
 #include "3DGS/include/graphics_utils.h"
 #include "3DGSIntegration/gaussian_mapper.h"
 
+#include "IOWrapper/imguiViewerBridge/imguiBridgeViewer.h"
+
 #include "thirdparty/Sophus/sophus/se3.hpp"
 
 #include "imgui/imgui.h"
@@ -53,6 +55,7 @@ class ImGuiViewer
 public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     ImGuiViewer(
+        dso::IOWrap::ImguiBrigeViewer* GSviewer_,
         std::shared_ptr<GaussianMapper> pGausMapper,
         bool training = true);
     void readConfigFromFile(std::filesystem::path cfg_path);
@@ -69,6 +72,7 @@ protected:
     void keyboardEvent();
 
 protected:
+    dso::IOWrap::ImguiBrigeViewer* GSviewer;
     std::shared_ptr<GaussianMapper> pGausMapper_;
 
     // Status

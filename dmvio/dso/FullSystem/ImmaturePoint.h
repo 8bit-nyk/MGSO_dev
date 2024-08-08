@@ -154,7 +154,7 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		FrameHessian* host;
 	
 		explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr, int num_res): 
-			ImmaturePointTemporaryHessian{num_res},status{INACTIVE}
+			ImmaturePointTemporaryHessian{num_res}, status{INACTIVE}, Point()
 		{
 			lastEnergy = tr->lastEnergy;
 			lastHdd = tr->lastHdd;

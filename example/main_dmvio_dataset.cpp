@@ -53,6 +53,7 @@
 #include <util/SettingsUtil.h>
 
 #include "IOWrapper/Pangolin/PangolinDSOViewer.h"
+#include "IOWrapper/imguiViewerBridge/imguiBridgeViewer.h"
 #include "IOWrapper/OutputWrapper/SampleOutputWrapper.h"
 
 #include "3DGSIntegration/gaussian_mapper.h"
@@ -457,19 +458,6 @@ int main(int argc, char** argv)
     fullSystem = std::make_shared<FullSystem>((mainSettings.playbackSpeed == 0), globalCalib, imuCalibration, imuSettings, globalSettings);
     fullSystem->setGammaFunction(reader->getPhotometricGamma());
 
-    // Device
-    torch::DeviceType device_type;
-    if (torch::cuda::is_available())
-    {
-        std::cout << "CUDA available! Training on GPU." << std::endl;
-        device_type = torch::kCUDA;
-    }
-    else
-    {
-        std::cout << "Training on CPU." << std::endl;
-        device_type = torch::kCPU;
-    }
-
     std::shared_ptr<GaussianMapper> pGausMapper;
     boost::thread viewer_thd;
     boost::thread training_thd;
@@ -477,6 +465,19 @@ int main(int argc, char** argv)
 
     // Create GaussianMapper
     if(!gaussian_cfg.empty()){
+        // Device
+        torch::DeviceType device_type;
+        if (torch::cuda::is_available())
+        {
+            std::cout << "CUDA available! Training on GPU." << std::endl;
+            device_type = torch::kCUDA;
+        }
+        else
+        {
+            std::cout << "Training on CPU." << std::endl;
+            device_type = torch::kCPU;
+        }
+
         globalSettings.setting_use3DGS = true;
         std::filesystem::path gaussian_cfg_path(gaussian_cfg);
         std::string output_path = "./3DGS_Output/" + imuSettings.resultsPrefix;
@@ -484,8 +485,11 @@ int main(int argc, char** argv)
             fullSystem, globalCalib, gaussian_cfg_path, output_path, 0, device_type);
 
         if (GSGUI){
+            IOWrap::ImguiBrigeViewer* GSviewer = new IOWrap::ImguiBrigeViewer(globalCalib.wG[0], globalCalib.hG[0], globalSettings);
+            if(GSviewer != 0) fullSystem->outputWrapper.push_back(GSviewer);
+
             // Create Gaussian Viewer
-            pViewer = std::make_shared<ImGuiViewer>(pGausMapper);
+            pViewer = std::make_shared<ImGuiViewer>(GSviewer, pGausMapper);
 
             training_thd = boost::thread(boost::bind(&GaussianMapper::run, pGausMapper.get()));
             viewer_thd = boost::thread(boost::bind(&ImGuiViewer::run, pViewer.get()));

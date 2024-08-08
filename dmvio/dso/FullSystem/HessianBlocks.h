@@ -492,6 +492,10 @@ struct Point
 		float color[MAX_RES_PER_POINT];			// colors in host frame
 		float weights[MAX_RES_PER_POINT];		// host-weights for respective residuals.
 
+		static unsigned long totalPointInstantCounter;
+		static unsigned int pointInstantCounter;
+		unsigned long totalPointID;
+
 		Eigen::Vector3f colour3[MAX_RES_PER_POINT];
 		bool colourValid;
 
@@ -499,6 +503,16 @@ struct Point
 
 		// Retrival flag, ever retrived by Gaussian Mapping
     	bool mbRetrived;
+
+		Point() {
+			totalPointID = totalPointInstantCounter;
+			totalPointInstantCounter++;
+			pointInstantCounter++;
+		}
+
+		~Point(){
+			pointInstantCounter--;
+		}
 
 		inline Eigen::Vector3f getColourRGB()
 		{
