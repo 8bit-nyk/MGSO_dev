@@ -16,8 +16,12 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+
 #include "imgui_viewer.h"
 #include "drawer_utils.h"
+
+
 
 static void glfw_error_callback(int error, const char* description)
 {
@@ -64,6 +68,12 @@ ImGuiViewer::ImGuiViewer(
     cam_target_ = glm::vec3(0.0f, 0.0f, 0.0f);
     cam_view_ = glm::lookAt(cam_pos_, cam_target_, up_);
     cam_trans_ = cam_proj_ * cam_view_;
+
+    // Create drawers
+    if (GSviewer_)
+    {
+        pMapDrawer_ = std::make_shared<ImGuiMapDrawer>();
+    }
 }
 
 void ImGuiViewer::readConfigFromFile(std::filesystem::path cfg_path)
@@ -214,6 +224,23 @@ void ImGuiViewer::run()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         //--------------Get pose of current tracked frame--------------
+        if (GSviewer)
+        {
+            if (!pMapDrawer_->mbSetInitCamera)
+            {
+                Sophus::SE3f initTwc = GSviewer->camToWorld;
+                pMapDrawer_->SetInitCameraTwc(initTwc);
+                pMapDrawer_->SetCurrentCameraTwc(initTwc);
+                pMapDrawer_->mbSetInitCamera = true;
+            }
+            else
+            {
+                pMapDrawer_->SetCurrentCameraTwc(GSviewer->camToWorld);
+            }
+            pMapDrawer_->GetOpenGLCameraMatrix(true, Tcw, glmTwc, Ow);
+            if (!init_Twc_set_)
+                pMapDrawer_->GetOpenGLCameraMatrix(false, TcwInit, glmTwcInit, OwInit);
+        }
 
         if (reset_main_to_init_ || !init_Twc_set_)
         {
@@ -243,6 +270,63 @@ void ImGuiViewer::run()
         cam_up = glm::cross(cam_direction, cam_right);
         cam_view_ = glm::lookAt(cam_pos_, cam_target_, cam_up);
         cam_trans_ = cam_proj_ * cam_view_;
+
+        if (GSviewer && GSviewer->haveLiveImage)
+        {
+            //--------------Draw SLAM frame image--------------
+            cv::Mat SLAM_img_to_show;
+            cv::Mat SLAM_img_input = GSviewer->liveImage;
+            
+            if (SLAM_image_viewer_scale_ != 1.0f)
+            {
+                int width = rendered_image_width_;
+                int height = static_cast<int>(SLAM_img_input.rows * SLAM_image_viewer_scale_);
+                cv::resize(SLAM_img_input, SLAM_img_input, cv::Size(width, height));
+                SLAM_img_to_show = cv::Mat(height, padded_sub_image_width_, CV_8UC3, cv::Vec3f(0, 0, 0));
+            }
+            else
+            {
+                SLAM_img_to_show = cv::Mat(image_height_, padded_sub_image_width_, CV_8UC3, cv::Vec3f(0, 0, 0));
+            }
+
+            cv::Rect SLAM_image_rect(0, 0, SLAM_img_input.cols, SLAM_img_input.rows);
+            SLAM_img_input.copyTo(SLAM_img_to_show(SLAM_image_rect));
+            cv::cvtColor(SLAM_img_to_show, SLAM_img_to_show, CV_BGR2RGB);
+
+            // Upload SLAM frame
+            glBindTexture(GL_TEXTURE_2D, SLAM_img_texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SLAM_img_to_show.cols, SLAM_img_to_show.rows,
+                        0, GL_BGR, GL_UNSIGNED_BYTE, (unsigned char*)SLAM_img_to_show.data);
+            // Create an ImGui window to show the SLAM frame
+            ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Once);
+            ImGui::SetNextWindowSize(ImVec2(rendered_image_width_ + 12, SLAM_img_to_show.rows + 40), ImGuiCond_Once);
+            {
+                ImGui::Begin("SLAM Frame");
+                ImGui::Image((void *)(intptr_t)SLAM_img_texture,
+                            ImVec2(SLAM_img_to_show.cols, SLAM_img_to_show.rows));
+                ImGui::End();
+            }
+            //--------------Draw current gaussian mapper frame image--------------
+            // Render gaussian mapper frame
+            
+            cv::Mat rendered_img = pGausMapper_->renderFromPose(
+                Tcw, rendered_image_width_, rendered_image_height_, false);
+            cv::Mat rendered_img_to_show = cv::Mat(rendered_image_height_, padded_sub_image_width_, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
+            rendered_img.copyTo(rendered_img_to_show(image_rect_sub));
+            // Upload rendered frame
+            glBindTexture(GL_TEXTURE_2D, rendered_img_texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, rendered_img_to_show.cols, rendered_img_to_show.rows,
+                        0, GL_RGB, GL_FLOAT, (float*)rendered_img_to_show.data);
+            // Create an ImGui window to show the rendered frame
+            ImGui::SetNextWindowPos(ImVec2(0, SLAM_img_to_show.rows + 40), ImGuiCond_Once);
+            ImGui::SetNextWindowSize(ImVec2(rendered_image_width_ + 12, rendered_img_to_show.rows + 40), ImGuiCond_Once);
+            {
+                ImGui::Begin("Current Rendered Frame");
+                ImGui::Image((void *)(intptr_t)rendered_img_texture,
+                            ImVec2(rendered_img_to_show.cols, rendered_img_to_show.rows));
+                ImGui::End();
+            }
+        }
 
         //--------------Draw main window image--------------
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);

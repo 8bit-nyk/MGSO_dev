@@ -20,6 +20,8 @@
 
 #include <torch/torch.h>
 
+#include "map_drawer.h"
+
 #include "3DGS/include/graphics_utils.h"
 #include "3DGSIntegration/gaussian_mapper.h"
 
@@ -74,6 +76,8 @@ protected:
 protected:
     dso::IOWrap::ImguiBrigeViewer* GSviewer;
     std::shared_ptr<GaussianMapper> pGausMapper_;
+
+    std::shared_ptr<ImGuiMapDrawer> pMapDrawer_;
 
     // Status
     bool free_view_enabled_ = true;

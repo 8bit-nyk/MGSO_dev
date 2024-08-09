@@ -58,8 +58,12 @@ public:
         unsigned int w;
         unsigned int h;
 
+        CalibHessian *HCalib;
+
+        Sophus::SE3f camToWorld;
+
         ImguiBrigeViewer(int w_, int h_, GlobalSettings& globalSettings_) :
-        w(w_), h(h_), running(true)
+        w(w_), h(h_), running(true), HCalib(0)
         {
             liveImage = cv::Mat::zeros(h, w, CV_8UC3);
 
@@ -80,6 +84,9 @@ public:
 
         void publishCamPose(FrameShell* frame, CalibHessian* HCalib) override
         {
+            this->HCalib = HCalib;
+
+            camToWorld = frame->camToWorld.cast<float>();;
         }
 
 

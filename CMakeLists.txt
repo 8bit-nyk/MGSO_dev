@@ -265,7 +265,9 @@ target_link_libraries(gaussian_mapper
 set(gaussian_viewer_SOURCE_FILES
 		3DGSviewer/drawer_utils.h
 		3DGSviewer/imgui_viewer.cpp
-		3DGSviewer/imgui_viewer.h)
+		3DGSviewer/imgui_viewer.h
+		3DGSviewer/map_drawer.h
+		3DGSviewer/map_drawer.cpp)
 
 set(3DGS_Integration_SOURCE_FILES
 		3DGSIntegration/gaussian_mapper.h
