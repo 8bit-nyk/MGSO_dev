@@ -485,6 +485,8 @@ int main(int argc, char** argv)
             fullSystem, globalCalib, gaussian_cfg_path, output_path, 0, device_type);
 
         if (GSGUI){
+            std::cout << "3DGS GUI window is opening.\n";
+
             IOWrap::ImguiBrigeViewer* GSviewer = new IOWrap::ImguiBrigeViewer(globalCalib.wG[0], globalCalib.hG[0], globalSettings);
             if(GSviewer != 0) fullSystem->outputWrapper.push_back(GSviewer);
 
@@ -495,7 +497,11 @@ int main(int argc, char** argv)
             viewer_thd = boost::thread(boost::bind(&ImGuiViewer::run, pViewer.get()));
             if(pauseEnd) pGausMapper->setKeepTrainingTrue();
         }
-    }   
+    } else {
+        if (GSGUI){
+            std::cout << "3DGS cannot start because configs are not given. 3DGS GUI window will not open.\n";
+        }
+    }
 
 
     // Main operationing loop

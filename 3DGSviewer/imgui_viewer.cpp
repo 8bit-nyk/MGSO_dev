@@ -141,7 +141,7 @@ void ImGuiViewer::run()
     // Create window with graphics context
     GLFWwindow* window =
         glfwCreateWindow(glfw_window_width_, glfw_window_height_,
-                         "Photo-SLAM", nullptr, nullptr);
+                         "GSO", nullptr, nullptr);
     if (window == nullptr)
         throw std::runtime_error("[ImGuiViewer]Fails to create window!");
     glfwMakeContextCurrent(window);
@@ -308,7 +308,7 @@ void ImGuiViewer::run()
             }
             //--------------Draw current gaussian mapper frame image--------------
             // Render gaussian mapper frame
-            
+
             cv::Mat rendered_img = pGausMapper_->renderFromPose(
                 Tcw, rendered_image_width_, rendered_image_height_, false);
             cv::Mat rendered_img_to_show = cv::Mat(rendered_image_height_, padded_sub_image_width_, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
