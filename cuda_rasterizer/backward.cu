@@ -381,9 +381,14 @@ __global__ void preprocessCUDA(
 }
 
 // Backward version of the rendering procedure.
+// Constants for magic numbers
+__constant__ float ALPHA_THRESHOLD = 1.0f / 255.0f;
+__constant__ float ALPHA_LIMIT = 0.99f;
+const int D = 4;
+
 template <uint32_t C>
 __global__ void __launch_bounds__(BLOCK_X * BLOCK_Y)
-renderCUDA(
+renderBackwardsCUDA(
 	const uint2* __restrict__ ranges,
 	const uint32_t* __restrict__ point_list,
 	int W, int H,
@@ -415,11 +420,6 @@ renderCUDA(
 	bool done = !inside;
 	int toDo = range.y - range.x;
 
-	__shared__ int collected_id[BLOCK_SIZE];
-	__shared__ float2 collected_xy[BLOCK_SIZE];
-	__shared__ float4 collected_conic_opacity[BLOCK_SIZE];
-	__shared__ float collected_colors[C * BLOCK_SIZE];
-
 	// In the forward, we stored the final value for T, the
 	// product of all (1 - alpha) factors. 
 	const float T_final = inside ? final_Ts[pix_id] : 0;
@@ -430,19 +430,26 @@ renderCUDA(
 	uint32_t contributor = toDo;
 	const int last_contributor = inside ? n_contrib[pix_id] : 0;
 
-	float accum_rec[C] = { 0 };
+	float accum_rec[C] = {0.f};
 	float dL_dpixel[C];
-	if (inside)
-		for (int i = 0; i < C; i++)
+	if (inside){
+		for (int i = 0; i < C; i++){
 			dL_dpixel[i] = dL_dpixels[i * H * W + pix_id];
+		}
+	}
 
-	float last_alpha = 0;
-	float last_color[C] = { 0 };
+	float last_alpha = 0.f;
+	float last_color[C] = {0.f};
 
 	// Gradient of pixel coordinate w.r.t. normalized 
 	// screen-space viewport corrdinates (-1 to 1)
 	const float ddelx_dx = 0.5 * W;
 	const float ddely_dy = 0.5 * H;
+
+	__shared__ int collected_id[BLOCK_SIZE];
+	__shared__ float2 collected_xy[BLOCK_SIZE];
+	__shared__ float4 collected_conic_opacity[BLOCK_SIZE];
+	__shared__ float collected_colors[C * BLOCK_SIZE];
 
 	// Traverse all Gaussians
 	for (int i = 0; i < rounds; i++, toDo -= BLOCK_SIZE){
@@ -464,9 +471,10 @@ renderCUDA(
 		for (int j = 0; !done && j < min(BLOCK_SIZE, toDo); j++){
 			// Keep track of current Gaussian ID. Skip, if this one
 			// is behind the last contributor for this pixel.
-			contributor--;
-			if (contributor >= last_contributor)
+			--contributor;
+			if (contributor >= last_contributor){
 				continue;
+			}
 
 			// Compute blending values, as before.
 			const float2 xy = collected_xy[j];
@@ -478,9 +486,10 @@ renderCUDA(
 			}
 
 			const float G = exp(power);
-			const float alpha = min(0.99f, con_o.w * G);
-			if (alpha < 1.0f / 255.0f)
+			const float alpha = min(ALPHA_LIMIT, con_o.w * G);
+			if (alpha < ALPHA_THRESHOLD) {
 				continue;
+			}
 
 			T = T / (1.f - alpha);
 			const float dchannel_dcolor = alpha * T;
@@ -619,7 +628,7 @@ void BACKWARD::render(
 	float* dL_dopacity,
 	float* dL_dcolors) {
 
-	renderCUDA<NUM_CHANNELS> << <grid, block >> >(
+	renderBackwardsCUDA<NUM_CHANNELS> << <grid, block >> >(
 		ranges,
 		point_list,
 		W, H,
@@ -633,6 +642,5 @@ void BACKWARD::render(
 		dL_dmean2D,
 		dL_dconic2D,
 		dL_dopacity,
-		dL_dcolors
-		);
+		dL_dcolors);
 }

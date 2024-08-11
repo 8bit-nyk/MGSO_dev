@@ -127,8 +127,6 @@ add_library(cuda_rasterizer SHARED
 	3DGS/src/operate_points.cu
 	3DGS/include/rasterize_points.h
 	3DGS/src/rasterize_points.cu
-	3DGS/include/stereo_vision.h
-	3DGS/src/stereo_vision.cu
     cuda_rasterizer/auxiliary.h
     cuda_rasterizer/backward.cu
     cuda_rasterizer/backward.h

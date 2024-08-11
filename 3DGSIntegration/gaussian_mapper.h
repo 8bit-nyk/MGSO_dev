@@ -45,7 +45,6 @@
 #include "thirdparty/Sophus/sophus/se3.hpp"
 
 #include "3DGS/include/operate_points.h"
-#include "3DGS/include/stereo_vision.h"
 #include "3DGS/include/tensor_utils.h"
 #include "3DGS/include/gaussian_keyframe.h"
 #include "3DGS/include/gaussian_scene.h"

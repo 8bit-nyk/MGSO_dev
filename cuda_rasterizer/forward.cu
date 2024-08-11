@@ -243,6 +243,9 @@ __global__ void preprocessCUDA(int P, int D, int M,
 	tiles_touched[idx] = (rect_max.y - rect_min.y) * (rect_max.x - rect_min.x);
 }
 
+// TODO: Fix this to work globally defined.
+__constant__ float ALPHA_THRESHOLD_FWD = 1.0f / 255.0f;
+__constant__ float ALPHA_MIN_FWD = 0.0001f;
 // Main rasterization method. Collaboratively works on one tile per
 // block, each thread treats one pixel. Alternates between fetching 
 // and rasterizing data.
@@ -263,7 +266,6 @@ renderCUDA(
 	auto block = cg::this_thread_block();
 	uint32_t horizontal_blocks = (W + BLOCK_X - 1) / BLOCK_X;
 	uint2 pix_min = { block.group_index().x * BLOCK_X, block.group_index().y * BLOCK_Y };
-	uint2 pix_max = { min(pix_min.x + BLOCK_X, W), min(pix_min.y + BLOCK_Y , H) };
 	uint2 pix = { pix_min.x + block.thread_index().x, pix_min.y + block.thread_index().y };
 	uint32_t pix_id = W * pix.y + pix.x;
 	float2 pixf = { (float)pix.x, (float)pix.y };
@@ -325,10 +327,10 @@ renderCUDA(
 			// and its exponential falloff from mean.
 			// Avoid numerical instabilities (see paper appendix). 
 			float alpha = min(0.99f, con_o.w * exp(power));
-			if (alpha < 1.0f / 255.0f)
+			if (alpha < ALPHA_THRESHOLD_FWD)
 				continue;
 			float test_T = T * (1 - alpha);
-			if (test_T < 0.0001f){
+			if (test_T < ALPHA_MIN_FWD) {
 				done = true;
 				continue;
 			}
