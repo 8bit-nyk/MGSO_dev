@@ -316,9 +316,10 @@ renderCUDA(
 			// Resample using conic matrix (cf. "Surface 
 			// Splatting" by Zwicker et al., 2001)
 			float2 xy = collected_xy[j];
-			float2 d = { xy.x - pixf.x, xy.y - pixf.y };
+			float2 d = {__fmaf_rn(1.f, xy.x, -pixf.x),
+				__fmaf_rn(1.f, xy.y, -pixf.y)};
 			float4 con_o = collected_conic_opacity[j];
-			float power = -0.5f * (con_o.x * d.x * d.x + con_o.z * d.y * d.y) - con_o.y * d.x * d.y;
+			float power = __fmaf_rn(-con_o.y * d.x, d.y, __fmaf_rn(-0.5f * con_o.x, d.x * d.x, __fmaf_rn(-0.5f * con_o.z, d.y * d.y, 0.f)));
 			if (power > 0.0f)
 				continue;
 
@@ -326,10 +327,10 @@ renderCUDA(
 			// Obtain alpha by multiplying with Gaussian opacity
 			// and its exponential falloff from mean.
 			// Avoid numerical instabilities (see paper appendix). 
-			float alpha = min(0.99f, con_o.w * exp(power));
+			float alpha = fminf(0.99f, __fmaf_rn(con_o.w, expf(power), 0.f));
 			if (alpha < ALPHA_THRESHOLD_FWD)
 				continue;
-			float test_T = T * (1 - alpha);
+			float test_T = __fmaf_rn(T, -alpha, T);
 			if (test_T < ALPHA_MIN_FWD) {
 				done = true;
 				continue;
@@ -337,7 +338,7 @@ renderCUDA(
 
 			// Eq. (3) from 3D Gaussian splatting paper.
 			for (int ch = 0; ch < CHANNELS; ch++)
-				C[ch] += features[collected_id[j] * CHANNELS + ch] * alpha * T;
+				C[ch] = __fmaf_rn(features[collected_id[j] * CHANNELS + ch], __fmaf_rn(alpha, T, 0.f), C[ch]);
 
 			T = test_T;
 
@@ -353,7 +354,7 @@ renderCUDA(
 		final_T[pix_id] = T;
 		n_contrib[pix_id] = last_contributor;
 		for (int ch = 0; ch < CHANNELS; ch++)
-			out_color[ch * H * W + pix_id] = C[ch] + T * bg_color[ch];
+			out_color[ch * H * W + pix_id] = __fmaf_rn(T, bg_color[ch], C[ch]);
 	}
 }
 
