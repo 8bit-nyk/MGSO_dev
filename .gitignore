@@ -33,9 +33,9 @@
 
 
 build/
-thirdparty/
 cmake-build-relwithdebinfo/
 .vscode/
+GSoutput/
 
 *.avi
 

@@ -1,49 +1,25 @@
-<h1 align="center">DM-VIO: Delayed Marginalization<br/> Visual-Inertial Odometry </h1>
-
-<p align="center">
-<a href="https://vision.in.tum.de/_media/research/vslam/dm-vio/dm-vio.pdf">Paper</a> | <a href="https://youtu.be/7iep3BvcJPU">Video</a> | <a href="http://vision.in.tum.de/dm-vio">Project Page</a>
-</p>
-
-When using this project in academic work, please consider citing:
-
-    @article{stumberg22dmvio,
-      author = {L. von Stumberg and D. Cremers},
-      title = {{DM-VIO}: Delayed Marginalization Visual-Inertial Odometry},
-      journal = {{IEEE} Robotics and Automation Letters ({RA-L})},
-      year = {2022},
-      volume = {7},
-      number = {2},
-      pages = {1408-1415},
-      doi = {10.1109/LRA.2021.3140129}
-    }
-
-## New: ROS version and Live demo for Realsense cameras
-* **Update May 23, 2023**: The ROS wrapper now supports running DM-VIO directly on rosbags, see [here](https://github.com/lukasvst/dm-vio-ros#new-now-you-can-also-run-in-non-realtime-mode-on-rosbags). This will run in non-realtime mode, but in practice it is usually much faster than real-time.
-* **Update Jun 22, 2022**: There is a ROS wrapper for DM-VIO, available at https://github.com/lukasvst/dm-vio-ros
-* **Update Jun 15, 2022**: Now there is a live demo for Realsense cameras. See [doc/RealsenseLiveVersion.md](doc/RealsenseLiveVersion.md) for details. The page also contains interesting tips for improving performance on custom datasets.
-  * Note that it's not possible anymore to pass IMU noise values with the `camchain.yaml`, you need to use the `settings.yaml` file or commandline args.
+<h1 align="center">GSO <br/> Visual-Inertial 3DGS Odometry </h1>
 
 ### 1. Related Papers
+* **[Photo-SLAM: Real-time Simultaneous Localization and Photorealistic Mapping for Monocular, Stereo, and RGB-D Cameras](https://huajianup.github.io/research/Photo-SLAM/)**, H. Huang, L. Li, H. Cheng and S. Yeung, In Proceedings of Computer Vision and Pattern Recognition Conference (CVPR), 2024
 * **[DM-VIO: Delayed Marginalization Visual-Inertial Odometry](https://vision.in.tum.de/dm-vio)**, L. von Stumberg and D. Cremers, In IEEE Robotics and Automation Letters (RA-L), volume 7, 2022
 * **[Direct Sparse Visual-Inertial Odometry using Dynamic Marginalization](https://vision.in.tum.de/vi-dso)**, L. von Stumberg, V. Usenko and D. Cremers, In International Conference on Robotics and Automation (ICRA), 2018
 * **[Direct Sparse Odometry](https://vision.in.tum.de/dso)**, *J. Engel, V. Koltun, D. Cremers*, In  TPAMI, vol. 40, 2018
 
 ### 2. Installation
 
-	git clone https://github.com/lukasvst/dm-vio.git
+	git clone https://github.com/ekasilicon14/gso
 
-The following instructions have been tested with Ubuntu 20.04.
-The system is also known to work well on Ubuntu 16.04, 18.04 and MacOS Big Sur (only Intel Macs have been tested so far).
+The following instructions have been tested with Ubuntu 22.04.
 
 #### 2.1 Required Dependencies 
 
-##### Suitesparse, Eigen3, Boost, yaml-cpp (required).
+##### Suitesparse, Eigen3, Boost, yaml-cpp, json-cpp, opengl(required).
 Required, install with
 
-    sudo apt-get install cmake libsuitesparse-dev libeigen3-dev libboost-all-dev libyaml-cpp-dev
+    sudo apt-get install cmake libsuitesparse-dev libeigen3-dev libboost-all-dev libyaml-cpp-dev libjsoncpp-dev libopengl-dev libglfw3-dev libglm-dev mesa-utils
 
-On MacOS we recommend Homebrew to install the dependencies. It might be necessary
-to install boost@1.60 instead of the newest boost, in order for the used GTSAM version to work.
+It might be necessary to install boost@1.60 instead of the newest boost, in order for the used GTSAM version to work.
 
 
 ##### GTSAM (required).
@@ -58,14 +34,55 @@ Build from source with
     make -j
     sudo make install
 
-(Note: It seems like the keyframe operations are 2-3% slower with this GTSAM version compared to an older commit. To 
-reproduce the realtime paper results you should use commit `a738529af9754c7a085903f90ae8559bbaa82e75` of GTSAM).
 
-##### OpenCV.
-Used to read, write and display images.
-Install with
+### CUDA and CuDNN
+Install the CUDA and CuDNN versions that work for your machine.
+Note that this repo has only been tested for CUDA 11.8.
+If the original 3D Gaussian Splatting repo and OpenCV 4 compiles with your CUDA, your CUDA should work with this repo.
 
-	sudo apt-get install libopencv-dev
+
+### LibTorch
+***The supported LibTorch version is up to 2.1.2***.
+If you do not have the LibTorch installed in the system search paths for CMake you need to add one line before `find_package(Torch REQUIRED)` of `CMakeLists.txt`:
+
+Download Libtorch, e.g., [cu118](https://download.pytorch.org/libtorch/cu118) and then extract them to the folder `./the_path_to_where_you_extracted_LibTorch`. 
+```
+# In a Terminal
+wget https://download.pytorch.org/libtorch/cu118/libtorch-cxx11-abi-shared-with-deps-2.0.1%2Bcu118.zip -O libtorch-cu118.zip
+unzip libtorch-cu118.zip -d ./the_path_to_where_you_extracted_LibTorch
+rm libtorch-cu118.zip
+
+# In CMakeLists.txt
+set(Torch_DIR ./the_path_to_where_you_extracted_LibTorch/libtorch/share/cmake/Torch)
+```
+
+
+### OpenCV 4 with opencv_contrib and CUDA
+Most OpenCV 4 versions should work. This repo has been tested with OpenCV 4.70 and 4.80. Make sure the openCV version is compatible with the CUDA and CuDNN version being used. CUDA and cuDNN versions that are too high, around CUDA 12.4 and cuDNN 9.0, are known to have issues with OpenCV 4.
+
+Take version 4.7.0 with CUDA-11.8 as an example. Look into [OpenCV realeases](https://github.com/opencv/opencv/releases) and [opencv_contrib](https://github.com/opencv/opencv_contrib/tags), you will find [OpenCV 4.7.0](https://github.com/opencv/opencv/archive/refs/tags/4.7.0.tar.gz) and the corresponding [opencv_contrib 4.7.0](https://github.com/opencv/opencv_contrib/archive/refs/tags/4.7.0.tar.gz), download them to the same directory (for example, `~/opencv`) and extract them. Then open a terminal and run:
+```
+cd ~/opencv
+cd opencv-4.7.0/
+mkdir build
+cd build
+
+# The build options we used in our tests:
+cmake -DCMAKE_BUILD_TYPE=RELEASE -DWITH_CUDA=ON -DWITH_CUDNN=ON -DOPENCV_DNN_CUDA=ON -DWITH_NVCUVID=ON -DCUDA_TOOLKIT_ROOT_DIR=/usr/local/cuda-11.8 -DOPENCV_EXTRA_MODULES_PATH="../../opencv_contrib-4.7.0/modules" -DBUILD_TIFF=ON -DBUILD_ZLIB=ON -DBUILD_JASPER=ON -DBUILD_CCALIB=ON -DBUILD_JPEG=ON -DWITH_FFMPEG=ON ..
+
+# Take a moment to check the cmake output, see if there are any packages needed by OpenCV but not installed on your device
+
+make -j8
+# NOTE: We found that the compilation of OpenCV may stuck at 99%, this may be caused by the final linking process. We just waited for a while until it was completed and exited without errors.
+```
+To install OpenCV into the system path:
+```
+sudo make install
+```
+If you prefer installing OpenCV to a custom path by adding `-DCMAKE_INSTALL_PREFIX=/your_preferred_path` option to the `cmake` command, remember to help Photo-SLAM find OpenCV by adding additional cmake options. Otherwise, you can also add the following line to `CMakeLists.txt`, `ORB-SLAM3/CMakeLists.txt` and `ORB-SLAM3/Thirdparty/DBoW2/CMakeLists.txt`, just like what we did for LibTorch.
+```
+set(OpenCV_DIR /your_preferred_path/lib/cmake/opencv4)
+```
 
 
 ##### Pangolin.
@@ -91,9 +108,6 @@ Install from [https://github.com/stevenlovegrove/Pangolin](https://github.com/st
 This is necessary for the live demo for Realsense cameras. See 
 [doc/RealsenseLiveVersion.md](doc/RealsenseLiveVersion.md) for details
 
-##### GTest (optional).
-For running tests, install with `git submodule update --init`.
-
 ##### ziplib (optional).
 Used to read datasets with images as .zip.
 See [src/dso/README.md](src/dso/README.md) for instructions.
@@ -101,9 +115,10 @@ See [src/dso/README.md](src/dso/README.md) for instructions.
 ##### sse2neon (required for ARM builds).
 After cloning, run `git submodule update --init` to include this. 
 
+
 #### 2.3 Build
 
-    cd dm-vio
+    cd gso
     mkdir build
     cd build
     cmake ..
@@ -113,7 +128,7 @@ This compiles `dmvio_dataset` to run DM-VIO on datasets (needs both OpenCV and P
 It also compiles the library `libdmvio.a`, which other projects can link to.
 
 #### Trouble-Shooting
-The project is based on DSO and only has two additional dependencies with GTSAM and yaml-cpp.
+The project is based on DSO.
 In case of problems with compilation we recommend trying to compile https://github.com/JakobEngel/dso 
 first and seeing if it works. 
 
@@ -121,21 +136,24 @@ first and seeing if it works.
 Download a TUM-VI sequence (download in the format `Euroc / DSO 512x512`) at https://vision.in.tum.de/data/datasets/visual-inertial-dataset
 
     bin/dmvio_dataset
-        files=XXXX/datasetXXXX/dso/cam0/images              
-        vignette=XXXX/datasetXXXX/dso/cam0/vignette.png
-        imuFile=XXXX/datasetXXXX/dso/imu.txt
-        gtFile=XXXX/datasetXXXX/dso/gt_imu.csv
-        calib=PATH_TO_DMVIO/configs/tumvi_calib/camera02.txt
-        gamma=PATH_TO_DMVIO/configs/tumvi_calib/pcalib.txt
-        imuCalib=PATH_TO_DMVIO/configs/tumvi_calib/camchain.yaml
-        mode=0
-        use16Bit=1
-        preset=0                                                        # use 1 for realtime
-        nogui=0                                                         # use 1 to enable GUI
-        resultsPrefix=/PATH_TO_RESULTS/
-        settingsFile=PATH_TO_DMVIO/configs/tumvi.yaml
-        start=2                                                         
+        --files=XXXX/datasetXXXX/dso/cam0/images              
+        --vignette=XXXX/datasetXXXX/dso/cam0/vignette.png
+        --imuFile=XXXX/datasetXXXX/dso/imu.txt
+        --gtFile=XXXX/datasetXXXX/dso/gt_imu.csv
+        --calib=PATH_TO_DMVIO/configs/tumvi_calib/camera02.txt
+        --gamma=PATH_TO_DMVIO/configs/tumvi_calib/pcalib.txt
+        --imuCalib=PATH_TO_DMVIO/configs/tumvi_calib/camchain.yaml
+        --gauss=PATH_TO_DMVIO/configs/gaussian_mapper/replica_mono.yaml
+        --gsout=PATH_TO_DMVIO/GSoutput/0
+        --mode=0
+        --use16Bit=1
+        --preset=0                                                        # use 1 for realtime
+        --nogui=0                                                         # use 1 to enable GUI
+        --resultsPrefix=/PATH_TO_RESULTS/
+        --settingsFile=PATH_TO_DMVIO/configs/tumvi.yaml
+        --start=2   
 
+## For testing the SLAM system
 Instead of typing this long command you can use the [python tools](https://github.com/lukasvst/dm-vio-python-tools).
 
 #### Running on EuRoC, 4Seasons, reproducing paper results, etc.
@@ -156,10 +174,7 @@ All of them are printed to commandline when the program starts (and also into th
 Most of these are documented in the header file they are defined in 
 (see `src/IMU/IMUSettings.h`, `src/IMUInitialization/IMUInitSettings.h`).
 
-### 4 Running the live demo
-See [doc/RealsenseLiveVersion.md](doc/RealsenseLiveVersion.md)
-
-### 5 Running on your own datasets
+### 4 Running on your own datasets
 To run on your own dataset you need
 * to pass the folder containing files with `files=...`
 * an accurate camera calibration! For tips on calibration and the format of camera.txt see 
@@ -191,8 +206,10 @@ comparably slow motions, there is likely a problem with camera calibration which
 
 **For adjusting your config you might also find the tips [given on this page](doc/RealsenseLiveVersion.md#adjusting-the-config-file) interesting.**
 
-### 6 License
-DM-VIO is based on Direct Sparse Odometry (DSO), which was developed by Jakob Engel 
-at the Technical University of Munich and Intel.
+### 5 License
+Gaussian-Splatting is owned by **Inria** and **the Max Planck Institut for Informatik (MPII)**
+DM-VIO is based on Direct Sparse Odometry (DSO), which was developed by Jakob Engel at the Technical University of Munich and Intel.
+
+Gaussian-Splatting is licensed under a custom license described in the 3DGS_LICENSE file
 Like DSO, DM-VIO is licensed under the GNU General Public License
 Version 3 (GPLv3).
