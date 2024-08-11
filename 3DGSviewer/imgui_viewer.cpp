@@ -242,34 +242,52 @@ void ImGuiViewer::run()
                 pMapDrawer_->GetOpenGLCameraMatrix(false, TcwInit, glmTwcInit, OwInit);
         }
 
-        if (reset_main_to_init_ || !init_Twc_set_)
+        if (tracking_vision_)
         {
-            cam_target_ = glm::vec3(OwInit[3][0], OwInit[3][1], OwInit[3][2]);
-            cam_pos_aligned = glmTwcInit * behind_;
-            glmTwc_main_ = glmTwcInit;
-            Tcw_main_ = TcwInit;
-            Twc_main_ = Tcw_main_.inverse();
-            init_Twc_set_ = true;
-            reset_main_to_init_ = false;
+            glm::vec3 cam_target = glm::vec3(Ow[3][0], Ow[3][1], Ow[3][2]);
+            cam_pos_aligned = glmTwc * behind_;
+            glmTwc_main_ = glmTwc;
+            glm::vec3 cam_pos = glm::vec3(cam_pos_aligned.x, cam_pos_aligned.y, cam_pos_aligned.z);
+            cam_direction = cam_pos - cam_target;
+            // cam_right = glm::normalize(glm::cross(up_, cam_direction));
+            // cam_up = glm::cross(cam_direction, cam_right);
+            cam_up_aligned = glmTwc * up_aligned_;
+            cam_up = glm::normalize(glm::vec3(cam_up_aligned.x, cam_up_aligned.y, cam_up_aligned.z) - cam_target);
+            cam_right = glm::normalize(glm::cross(cam_up, cam_direction));
+            cam_up = glm::cross(cam_direction, cam_right);
+            cam_view_ = glm::lookAt(cam_pos, cam_target, cam_up);
+            cam_trans_ = cam_proj_ * cam_view_;
         }
-        else
-        {
-            Tcw_main_ = trans4x4glm2Sophus(glmTwc_main_).inverse();
-            handleUserInput();
-            glmTwc_main_ = trans4x4Eigen2glm(Tcw_main_.inverse().matrix());
-            cam_target_ = glm::vec3(glmTwc_main_[3][0], glmTwc_main_[3][1], glmTwc_main_[3][2]);
-            cam_pos_aligned = glmTwc_main_ * behind_;
+        else{
+            if (reset_main_to_init_ || !init_Twc_set_)
+            {
+                cam_target_ = glm::vec3(OwInit[3][0], OwInit[3][1], OwInit[3][2]);
+                cam_pos_aligned = glmTwcInit * behind_;
+                glmTwc_main_ = glmTwcInit;
+                Tcw_main_ = TcwInit;
+                Twc_main_ = Tcw_main_.inverse();
+                init_Twc_set_ = true;
+                reset_main_to_init_ = false;
+            }
+            else
+            {
+                Tcw_main_ = trans4x4glm2Sophus(glmTwc_main_).inverse();
+                handleUserInput();
+                glmTwc_main_ = trans4x4Eigen2glm(Tcw_main_.inverse().matrix());
+                cam_target_ = glm::vec3(glmTwc_main_[3][0], glmTwc_main_[3][1], glmTwc_main_[3][2]);
+                cam_pos_aligned = glmTwc_main_ * behind_;
+            }
+            cam_pos_ = glm::vec3(cam_pos_aligned.x, cam_pos_aligned.y, cam_pos_aligned.z);
+            cam_direction = cam_pos_ - cam_target_;
+            // cam_right = glm::normalize(glm::cross(up_, cam_direction));
+            // cam_up = glm::cross(cam_direction, cam_right);
+            cam_up_aligned = glmTwc_main_ * up_aligned_;
+            cam_up = glm::normalize(glm::vec3(cam_up_aligned.x, cam_up_aligned.y, cam_up_aligned.z) - cam_target_);
+            cam_right = glm::normalize(glm::cross(cam_up, cam_direction));
+            cam_up = glm::cross(cam_direction, cam_right);
+            cam_view_ = glm::lookAt(cam_pos_, cam_target_, cam_up);
+            cam_trans_ = cam_proj_ * cam_view_;
         }
-        cam_pos_ = glm::vec3(cam_pos_aligned.x, cam_pos_aligned.y, cam_pos_aligned.z);
-        cam_direction = cam_pos_ - cam_target_;
-        // cam_right = glm::normalize(glm::cross(up_, cam_direction));
-        // cam_up = glm::cross(cam_direction, cam_right);
-        cam_up_aligned = glmTwc_main_ * up_aligned_;
-        cam_up = glm::normalize(glm::vec3(cam_up_aligned.x, cam_up_aligned.y, cam_up_aligned.z) - cam_target_);
-        cam_right = glm::normalize(glm::cross(cam_up, cam_direction));
-        cam_up = glm::cross(cam_direction, cam_right);
-        cam_view_ = glm::lookAt(cam_pos_, cam_target_, cam_up);
-        cam_trans_ = cam_proj_ * cam_view_;
 
         if (GSviewer && GSviewer->haveLiveImage)
         {
@@ -334,15 +352,23 @@ void ImGuiViewer::run()
         if (show_main_rendered_)
         {
             auto drawlist = ImGui::GetBackgroundDrawList();
-            cv::Mat main_img = pGausMapper_->renderFromPose(
-                Tcw_main_, rendered_image_width_main_, rendered_image_height_main_, true);
-            cv::Mat main_img_to_show = cv::Mat(rendered_image_height_main_, padded_main_image_width_, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
-            main_img.copyTo(main_img_to_show(image_rect_main));
-            glBindTexture(GL_TEXTURE_2D, main_img_texture);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, main_img_to_show.cols, main_img_to_show.rows,
-                    0, GL_RGB, GL_FLOAT, (float*)main_img_to_show.data);
-            drawlist->AddImage((void *)(intptr_t)main_img_texture, ImVec2(0, 0),
-                                ImVec2(glfw_window_width_, glfw_window_height_));
+            if (GSviewer && tracking_vision_)
+            {
+                drawlist->AddImage((void *)(intptr_t)rendered_img_texture, ImVec2(0, 0),
+                                   ImVec2(glfw_window_width_, glfw_window_height_));
+            }
+            else
+            {
+                cv::Mat main_img = pGausMapper_->renderFromPose(
+                    Tcw_main_, rendered_image_width_main_, rendered_image_height_main_, true);
+                cv::Mat main_img_to_show = cv::Mat(rendered_image_height_main_, padded_main_image_width_, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
+                main_img.copyTo(main_img_to_show(image_rect_main));
+                glBindTexture(GL_TEXTURE_2D, main_img_texture);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, main_img_to_show.cols, main_img_to_show.rows,
+                        0, GL_RGB, GL_FLOAT, (float*)main_img_to_show.data);
+                drawlist->AddImage((void *)(intptr_t)main_img_texture, ImVec2(0, 0),
+                                    ImVec2(glfw_window_width_, glfw_window_height_));
+            }
         }
         //--------------Get current parameters--------------
         VariableParameters params_in = pGausMapper_->getVaribleParameters();
@@ -366,6 +392,11 @@ void ImGuiViewer::run()
         ImGui::SetNextWindowSize(ImVec2(panel_width_, display_panel_height_), ImGuiCond_Once);
         {
             ImGui::Begin("Display Mode");
+
+            if (training_)
+            {
+                if (GSviewer) ImGui::Checkbox("Tracking vision", &tracking_vision_);
+            }
 
             ImGui::Checkbox("Show main window rendered", &show_main_rendered_);
 
@@ -485,7 +516,15 @@ void ImGuiViewer::viewer_signalStop(const bool going_to_stop)
  */
 void ImGuiViewer::handleUserInput()
 {
-    free_view_enabled_ = true;
+    if (tracking_vision_)
+    {
+        free_view_enabled_ = false;
+        return;
+    }
+    else
+    {
+        free_view_enabled_ = true;
+    }
 
     Twc_main_ = Tcw_main_.inverse();
 
@@ -606,6 +645,12 @@ void ImGuiViewer::keyboardEvent()
     // D: rightward
     if (ImGui::IsKeyDown(ImGuiKey_D))
         translating.x() += 1.0f;
+    // Z: upward
+    if (ImGui::IsKeyDown(ImGuiKey_Q))
+        translating.y() += 1.0f;
+    // X: downward
+    if (ImGui::IsKeyDown(ImGuiKey_E))
+        translating.y() -= 1.0f;
     // Velocity
     translating *= keyboard_velocity_;
     //-------------
