@@ -13,8 +13,21 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #include "3DGS/include/gaussian_model.h"
 
+
+
+/**
+ * @brief Construct a new Gaussian Model:: Gaussian Model object
+ * 
+ * The Gaussian Model stores the tensors and provides utility functions for 3DGS
+ * 
+ * Also contains the ADAM optimizer
+ * 
+ * @param sh_degree 
+ */
 GaussianModel::GaussianModel(const int sh_degree)
     : active_sh_degree_(0), spatial_lr_scale_(0.0),
       lr_delay_steps_(0), lr_delay_mult_(1.0), max_steps_(1000000)
@@ -44,6 +57,7 @@ GaussianModel::GaussianModel(const GaussianModelParams &model_params)
 
     GAUSSIAN_MODEL_INIT_TENSORS(this->device_type_)
 }
+
 
 torch::Tensor GaussianModel::getScalingActivation()
 {
@@ -110,6 +124,7 @@ void GaussianModel::setShDegree(const int sh)
 {
     this->active_sh_degree_ = (sh > this->max_sh_degree_ ? this->max_sh_degree_ : sh);
 }
+
 
 void GaussianModel::createFromPcd(
     std::map<point3D_id_t, Point3D> pcd,
@@ -376,6 +391,7 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
 // std::cout << "increasePcd(tensor) postfix time: " << time << " ms" <<std::endl;
 }
 
+
 void GaussianModel::applyScaledTransformation(
     const float s,
     const Sophus::SE3f T)
@@ -474,6 +490,7 @@ void GaussianModel::scaledTransformVisiblePointsOfKeyframe(
     this->Tensor_vec_rotation_ = {this->rotation_};
 }
 
+
 void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_args)
 {
     setPercentDense(training_args.percent_dense_);
@@ -509,6 +526,7 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
     max_steps_ = training_args.position_lr_max_steps_;
 }
 
+
 float GaussianModel::updateLearningRate(int step)
 {
     // def update_learning_rate(self, iteration):
@@ -523,6 +541,7 @@ float GaussianModel::updateLearningRate(int step)
     return lr;
 }
 
+
 // ==================================
 // param_groups[0] = xyz_
 // param_groups[1] = feature_dc_
@@ -535,23 +554,28 @@ void GaussianModel::setPositionLearningRate(float position_lr)
 {
     optimizer_->param_groups()[0].options().set_lr(position_lr * this->spatial_lr_scale_);
 }
+
 void GaussianModel::setFeatureLearningRate(float feature_lr)
 {
     optimizer_->param_groups()[1].options().set_lr(feature_lr);
     optimizer_->param_groups()[2].options().set_lr(feature_lr / 20.0);
 }
+
 void GaussianModel::setOpacityLearningRate(float opacity_lr)
 {
     optimizer_->param_groups()[3].options().set_lr(opacity_lr);
 }
+
 void GaussianModel::setScalingLearningRate(float scaling_lr)
 {
     optimizer_->param_groups()[4].options().set_lr(scaling_lr);
 }
+
 void GaussianModel::setRotationLearningRate(float rot_lr)
 {
     optimizer_->param_groups()[5].options().set_lr(rot_lr);
 }
+
 
 void GaussianModel::resetOpacity()
 {
@@ -563,6 +587,7 @@ void GaussianModel::resetOpacity()
     this->opacity_ = optimizable_tensors;
     this->Tensor_vec_opacity_ = {this->opacity_};
 }
+
 
 torch::Tensor GaussianModel::replaceTensorToOptimizer(torch::Tensor& tensor, int tensor_idx)
 {
@@ -584,6 +609,7 @@ torch::Tensor GaussianModel::replaceTensorToOptimizer(torch::Tensor& tensor, int
     auto optimizable_tensors = param;
     return optimizable_tensors;
 }
+
 
 void GaussianModel::prunePoints(torch::Tensor& mask)
 {
@@ -640,6 +666,7 @@ void GaussianModel::prunePoints(torch::Tensor& mask)
     this->denom_ = this->denom_.index({valid_points_mask});
     this->max_radii2D_ = this->max_radii2D_.index({valid_points_mask});
 }
+
 
 void GaussianModel::densificationPostfix(
     torch::Tensor& new_xyz,
@@ -712,6 +739,7 @@ void GaussianModel::densificationPostfix(
     this->denom_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
     this->max_radii2D_ = torch::zeros({this->getXYZ().size(0)}, torch::TensorOptions().device(device_type_));
 }
+
 
 void GaussianModel::densifyAndSplit(
     torch::Tensor& grads,
@@ -800,6 +828,7 @@ void GaussianModel::densifyAndPrune(
 {
     auto grads = this->xyz_gradient_accum_ / this->denom_;
     grads.index_put_({grads.isnan()}, 0.0f);
+    
     this->densifyAndClone(grads, max_grad, extent);
     this->densifyAndSplit(grads, max_grad, extent);
 
@@ -953,6 +982,7 @@ void GaussianModel::loadPly(std::filesystem::path ply_path)
     this->active_sh_degree_ = this->max_sh_degree_;
 }
 
+
 void GaussianModel::savePly(std::filesystem::path result_path)
 {
     // Prepare data to write
@@ -1101,6 +1131,7 @@ void GaussianModel::setPercentDense(const float percent_dense)
 
 /**
  * @brief get_expon_lr_func
+ * 
  * @details Modified from Plenoxels
  *  Continuous learning rate decay function. Adapted from JaxNeRF
  *  The returned rate is lr_init when step=0 and lr_final when step=max_steps, and
@@ -1112,6 +1143,7 @@ void GaussianModel::setPercentDense(const float percent_dense)
  *  :param conf: config subtree 'lr' or similar
  *  :param max_steps: int, the number of steps during optimization.
  *  :return HoF which takes step as input
+ * 
  * @param iteration 
  * @return float 
  */

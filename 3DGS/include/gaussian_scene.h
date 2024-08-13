@@ -16,6 +16,8 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+
 #pragma once
 
 #include <vector>
@@ -32,6 +34,8 @@
 #include "gaussian_parameters.h"
 #include "gaussian_model.h"
 #include "gaussian_keyframe.h"
+
+
 
 class GaussianScene
 {

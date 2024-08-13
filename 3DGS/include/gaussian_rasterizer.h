@@ -15,12 +15,16 @@
 
 #pragma once
 
+
+
 #include <tuple>
 
 #include <torch/torch.h>
 
 #include "rasterize_points.h"
 #include "gaussian_model.h"
+
+
 
 struct GaussianRasterizationSettings
 {
@@ -53,6 +57,7 @@ struct GaussianRasterizationSettings
     torch::Tensor campos_;
     bool prefiltered_;
 };
+
 
 class GaussianRasterizerFunction : public torch::autograd::Function<GaussianRasterizerFunction>
 {
@@ -97,6 +102,7 @@ inline torch::autograd::tensor_list rasterizeGaussians(
         raster_settings
     );
 }
+
 
 class GaussianRasterizer : public torch::nn::Module
 {

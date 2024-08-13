@@ -13,6 +13,8 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #pragma once
 
 #include <tuple>
@@ -25,6 +27,8 @@
 #include "gaussian_keyframe.h"
 #include "gaussian_model.h"
 #include "gaussian_rasterizer.h"
+
+
 
 class GaussianRenderer
 {

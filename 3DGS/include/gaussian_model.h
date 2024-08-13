@@ -13,6 +13,8 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #pragma once
 
 #include <memory>
@@ -36,6 +38,8 @@
 #include "tensor_utils.h"
 #include "gaussian_parameters.h"
 
+
+
 #define GAUSSIAN_MODEL_TENSORS_TO_VEC                        \
     this->Tensor_vec_xyz_ = {this->xyz_};                    \
     this->Tensor_vec_feature_dc_ = {this->features_dc_};     \
@@ -55,6 +59,7 @@
     this->xyz_gradient_accum_ = torch::empty(0, torch::TensorOptions().device(device_type)); \
     this->denom_ = torch::empty(0, torch::TensorOptions().device(device_type));              \
     GAUSSIAN_MODEL_TENSORS_TO_VEC
+
 
 class GaussianModel
 {

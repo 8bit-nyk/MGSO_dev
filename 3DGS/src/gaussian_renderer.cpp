@@ -13,10 +13,20 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #include "3DGS/include/gaussian_renderer.h"
 
+
+
 /**
- * @brief 
+ * @brief Static function that renders 3DGS scenes
+ * 
+ * Calls the 3DGS CUDA code through a series of wrappers
+ * 1. GaussianRenderer::render() in gaussian_renderer.cpp <- We are here
+ * 2. GaussianRasterizer::forward() in gaussian_rasterizer
+ * 3. RasterizeGaussiansCUDA() in rasterize_points.cu
+ * 4. Functions in the cuda_rasterizer libarary
  * 
  * @return std::tuple<render, viewspace_points, visibility_filter, radii>, which are all `torch::Tensor`
  */
@@ -32,11 +42,6 @@ GaussianRenderer::render(
     float scaling_modifier,
     bool use_override_color)
 {
-    /* Render the scene. 
-
-       Background tensor (bg_color) must be on GPU!
-     */
-
     // Create zero tensor. We will use it to make pytorch return gradients of the 2D (screen-space) means
     auto screenspace_points = torch::zeros_like(pc->getXYZ(),
         torch::TensorOptions().dtype(pc->getXYZ().dtype()).requires_grad(true).device(torch::kCUDA));

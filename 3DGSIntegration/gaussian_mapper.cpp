@@ -388,6 +388,12 @@ void GaussianMapper::run()
 /**
  * @brief This invokes the 3DGS CUDA training process
  * 
+ * Consists of these main steps
+ * 1. Render the 3DGS scene
+ * 2. Calculate the loss
+ * 3. Calculate the backwards of the loss
+ * 4. Do Gaussian utility steps
+ * 5. Do optimization
  */
 void GaussianMapper::trainForOneIteration()
 {

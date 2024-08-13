@@ -16,8 +16,22 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+
 #include "3DGS/include/gaussian_scene.h"
 
+
+
+/**
+ * @brief Construct a new Gaussian Scene:: Gaussian Scene object
+ * 
+ * The Gaussian Scene class organizes the inputs to the Gaussian Model
+ * 
+ * @param args 
+ * @param load_iteration 
+ * @param shuffle 
+ * @param resolution_scales 
+ */
 GaussianScene::GaussianScene(
     GaussianModelParams& args,
     int load_iteration,
@@ -31,6 +45,7 @@ GaussianScene::GaussianScene(
     }
 }
 
+
 void GaussianScene::addCamera(Camera& camera)
 {
     this->cameras_.emplace(camera.camera_id_, camera);
@@ -40,6 +55,7 @@ Camera& GaussianScene::getCamera(camera_id_t cameraId)
 {
     return this->cameras_[cameraId];
 }
+
 
 void GaussianScene::addKeyframe(std::shared_ptr<GaussianKeyframe> new_kf, bool* shuffled)
 {
@@ -70,6 +86,7 @@ GaussianScene::getAllKeyframes()
     std::unique_lock<std::mutex> lock_kfs(this->mutex_kfs_);
     return this->keyframes_;
 }
+
 
 void GaussianScene::cachePoint3D(point3D_id_t point3D_id, Point3D& point3d)
 {
@@ -105,10 +122,13 @@ void GaussianScene::applyScaledTransformation(
     }
 }
 
+
 /**
  * @brief 
  * 
- * @return std::tuple<Eigen::Vector3f, float> first=translate, second=radius
+ * Used to help in calculating the camera extents
+ * 
+ * @return std::tuple<Eigen::Vector3f, float> 
  */
 std::tuple<Eigen::Vector3f, float>
 GaussianScene::getNerfppNorm()
