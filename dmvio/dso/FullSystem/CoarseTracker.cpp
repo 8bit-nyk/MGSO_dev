@@ -583,7 +583,7 @@ Vec6 CoarseTracker::calcRes(int lvl, const SE3 &refToNew, AffLight aff_g2l, floa
 		// Orignal pixel intensity
 		float refColor = lpc_color[i];
 		// Pixel intensity of transformed location
-		Vec3f hitColor = getInterpolatedElement33(dINewl, Ku_pc_j, Kv_pc_j, wl);
+		Vec3f hitColor = getInterpolatedElement33(dINewl, Ku_pc_j, Kv_pc_j, wl, hl);
 		if(!std::isfinite((float)hitColor[0])) continue;
 		
 		float residual = hitColor[0] - (float)(affLL[0] * refColor + affLL[1]);

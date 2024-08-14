@@ -300,11 +300,14 @@ void GaussianMapper::writeKeyframeUsedTimes(std::filesystem::path result_dir, st
         throw std::runtime_error("Cannot open json at " + result_path.string());
 
     out_stream << "##[Gaussian Mapper]Iteration " << getIteration() << " keyframe id, used times, remaining times:\n";
-    for (const auto& used_times_it : kfs_used_times_)
-        out_stream << used_times_it.first << " "
-                   << used_times_it.second << " "
-                   << scene_->keyframes().at(used_times_it.first)->remaining_times_of_use_
-                   << "\n";
+    for (const auto& used_times_it : kfs_used_times_){
+        if (scene_->keyframes().count(used_times_it.first)>0){
+            out_stream << used_times_it.first << " "
+                    << used_times_it.second << " "
+                    << scene_->keyframes().at(used_times_it.first)->remaining_times_of_use_
+                    << "\n";
+        }
+    }
     out_stream << "##=========================================" <<std::endl;
 
     out_stream.close();

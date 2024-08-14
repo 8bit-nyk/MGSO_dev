@@ -495,8 +495,8 @@ ImageAndExposure* Undistort::undistort(const MinimalImage<T>* image_raw, float e
 				if(x > w-1.01) x = w-1.01;
 				if(y > h-1.01) y = h-1.01;
 
-				xx = getInterpolatedElement(remapX, x, y, w);
-				yy = getInterpolatedElement(remapY, x, y, w);
+				xx = getInterpolatedElement(remapX, x, y, w, h);
+				yy = getInterpolatedElement(remapY, x, y, w, h);
 			}
 
 			if(xx<0)

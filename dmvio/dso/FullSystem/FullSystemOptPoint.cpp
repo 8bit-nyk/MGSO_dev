@@ -99,7 +99,7 @@ double FullSystem::linearizeIMResidual(
 		if(!projectPoint(u_,v_, idepth, dx, dy, HCalib,
 				PRE_RTll, PRE_tTll, drescale, u, v, Ku, Kv, KliP, new_idepth, globalCalib.wG[0], globalCalib.hG[0]))
 			{tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
-		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, globalCalib.wG[0]));
+		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, globalCalib.wG[0], globalCalib.hG[0]));
 
 		if(!std::isfinite((float)hitColor[0])) {tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
 		

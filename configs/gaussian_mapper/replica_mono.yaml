@@ -17,12 +17,10 @@ Camera.z_near: 0.01
 Camera.z_far: 100.0
 Monocular.inactive_geo_densify_max_pixel_dist: 1.0 # (squared distance)
 
-Mapper.inactive_geo_densify: 1  # 0:false, 1 or other integer:true
 Mapper.depth_cache: 10
 Mapper.min_num_initial_map_kfs: 2
 Mapper.new_keyframe_times_of_use: 8
 Mapper.local_BA_increased_times_of_use: 0
-Mapper.loop_closure_increased_times_of_use_: 2
 Mapper.cull_keyframes: 0  # 0:false, 1 or other integer:true
 Mapper.large_rotation_threshold: 20.0
 Mapper.large_translation_threshold: 0.5
@@ -61,11 +59,11 @@ Optimization.rotation_lr: 0.001 #0.001
 # Densification
 Optimization.percent_dense: 0.01
 Optimization.lambda_dssim: 0.2
-Optimization.densification_interval: 100
+Optimization.densification_interval: 32
 Optimization.opacity_reset_interval: 0  # 0:never, 1:always, others:periodically
 Optimization.prune_big_point_after_iter: 30000
 Optimization.densify_min_opacity: 0.02 #0.005
-Optimization.densify_from_iter: 600
+Optimization.densify_from_iter: 0
 Optimization.densify_until_iter: 15000
 Optimization.densify_grad_threshold: 0.001
 

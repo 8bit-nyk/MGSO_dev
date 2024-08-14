@@ -220,7 +220,7 @@ double PointFrameResidual::linearize(CalibHessian* HCalib)
 
 		projectedTo[idx][0] = Ku;
 		projectedTo[idx][1] = Kv;
-        Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, wG0));
+        Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, wG0, hG0));
 
 		// Calculate residual
         float residual = hitColor[0] - (float)(affLL[0] * color[idx] + affLL[1]);

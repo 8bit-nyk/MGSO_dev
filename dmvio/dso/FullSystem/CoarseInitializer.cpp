@@ -485,8 +485,8 @@ Vec3f CoarseInitializer::calcResAndGS(
 				}
 
 				// Get intensitives of the pixel values in the new and first frames
-				Vec3f hitColor = getInterpolatedElement33(colorNew, Ku_pc_j, Kv_pc_j, wl);
-				float rlR = getInterpolatedElement31(colorRef, point->u + dx, point->v + dy, wl);
+				Vec3f hitColor = getInterpolatedElement33(colorNew, Ku_pc_j, Kv_pc_j, wl, hl);
+				float rlR = getInterpolatedElement31(colorRef, point->u + dx, point->v + dy, wl, hl);
 
 				if(!std::isfinite(rlR) || !std::isfinite((float) hitColor[0])) // infinite residual
 				{

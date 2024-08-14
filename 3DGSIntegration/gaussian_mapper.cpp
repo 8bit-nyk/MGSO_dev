@@ -412,8 +412,10 @@ void GaussianMapper::trainForOneIteration()
     int training_level = num_gaus_pyramid_sub_levels_;
     int image_height, image_width;
     torch::Tensor gt_image, mask;
+    
     if (isdoingGausPyramidTraining())
         training_level = viewpoint_cam->getCurrentGausPyramidLevel();
+
     if (training_level == num_gaus_pyramid_sub_levels_) {
         image_height = viewpoint_cam->image_height_;
         image_width = viewpoint_cam->image_width_;

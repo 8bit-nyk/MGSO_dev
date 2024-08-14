@@ -59,8 +59,7 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
         settings_file["Mapper.new_keyframe_times_of_use"].operator int();
     local_BA_increased_times_of_use_ = 
         settings_file["Mapper.local_BA_increased_times_of_use"].operator int();
-    loop_closure_increased_times_of_use_ = 
-        settings_file["Mapper.loop_closure_increased_times_of_use_"].operator int();
+        
     cull_keyframes_ =
         (settings_file["Mapper.cull_keyframes"].operator int()) != 0;
     large_rot_th_ =
