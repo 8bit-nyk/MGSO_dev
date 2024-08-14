@@ -85,11 +85,11 @@ find_package(OpenGL REQUIRED)
 find_package(glm REQUIRED)
 find_package(glfw3 REQUIRED)
 
-find_package(realsense2)
+find_package(realsense2 REQUIRED)
 
 # optional
 find_package(LibZip QUIET)
-find_package(Pangolin)
+#  find_package(Pangolin)
 
 
 # Includes
@@ -191,13 +191,14 @@ set(dso_SOURCE_FILES
 		${DSO_SOURCE_DIR}/util/globalCalib.cpp
 		)
 
-set(dmvio_SOURCE_FILES_no_GUI
+set(dmvio_SOURCE_FILES
 		dmvio/IMU/IMUIntegration.cpp
 		dmvio/GTSAMIntegration/Sim3GTSAM.cpp
         dmvio/IMUInitialization/GravityInitializer.cpp
 		dmvio/IMU/IMUTypes.cpp
 		dmvio/IMU/IMUSettings.cpp
 		dmvio/util/TimeMeasurement.cpp
+		dmvio/util/SettingsUtil.cpp
 		dmvio/GTSAMIntegration/BAGTSAMIntegration.cpp
 		dmvio/IMU/CoarseIMULogic.cpp
 		dmvio/IMU/BAIMULogic.cpp
@@ -288,19 +289,8 @@ else ()
 	message("--- could not find PANGOLIN, not compiling with pangolin library.")
 	set(dso_pangolin_SOURCE_FILES )
 	set(HAS_PANGOLIN 0)
+	add_definitions( -DPANGO_USED=${HAS_PANGOLIN} )
 endif ()
-
-if(HAS_PANGOLIN)
-	set(dmvio_SOURCE_FILES
-		${dmvio_SOURCE_FILES_no_GUI}
-		dmvio/util/SettingsUtil.cpp
-	)
-else()
-	set(dmvio_SOURCE_FILES
-		${dmvio_SOURCE_FILES_no_GUI}
-		dmvio/util/SettingsUtil_no_pango.cpp
-	)
-endif()
 
 # decide if we have openCV
 if (OpenCV_FOUND)

@@ -86,7 +86,7 @@ void dmvio::SettingsUtil::printAllSettings(std::ostream& stream)
         stream << '\n';
     }
 }
-
+#if PANGO_USED
 void dmvio::SettingsUtil::createPangolinSettings()
 {
     for(auto&& param : parameters)
@@ -110,3 +110,4 @@ void dmvio::SettingsUtil::updatePangolinSettings()
         }
     }
 }
+#endif

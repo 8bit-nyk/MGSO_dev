@@ -29,7 +29,11 @@
 #include <iostream>
 #include <functional>
 #include <assert.h>
+
+#if PANGO_USED
 #include <pangolin/var/var.h>
+#endif
+
 #include <cxxopts.hpp>
 
 
@@ -89,6 +93,7 @@ public:
 
     void createVar() override
     {
+#if PANGO_USED
         if(boolConstr)
         {
             var.reset(new pangolin::Var<T>("ui." + name, *pointer, toggle));
@@ -96,17 +101,22 @@ public:
         {
             var.reset(new pangolin::Var<T>("ui." + name, *pointer, min, max));
         }
+#endif
     }
 
     void updateVar() override
     {
+#if PANGO_USED
         *pointer = var->Get();
         assert(var);
+#endif
     }
 
 private:
     std::string name;
+#if PANGO_USED
     std::unique_ptr<pangolin::Var<T>> var;
+#endif
     T* pointer;
     bool boolConstr, toggle;
     double min, max;
@@ -164,8 +174,10 @@ public:
     void printAllSettings(std::ostream& stream);
 
     // Should be called from Pangolin thread.
+#if PANGO_USED
     void createPangolinSettings();
     void updatePangolinSettings();
+#endif
 
     SettingsUtil() {
         cmd_options = std::make_unique<cxxopts::Options>("dm-vio", "Direct SLAM system");
