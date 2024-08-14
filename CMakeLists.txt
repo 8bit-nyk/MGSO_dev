@@ -89,7 +89,7 @@ find_package(realsense2 REQUIRED)
 
 # optional
 find_package(LibZip QUIET)
-find_package(Pangolin 0.2)
+find_package(Pangolin)
 
 
 # Includes
@@ -287,7 +287,6 @@ if (Pangolin_FOUND)
 	set(HAS_PANGOLIN 1)
 else ()
 	message("--- could not find PANGOLIN, not compiling with pangolin library.")
-	message("    this means there will be no 3D display / GUI available for dmvio_dataset.")
 	set(dso_pangolin_SOURCE_FILES )
 	set(HAS_PANGOLIN 0)
 endif ()
@@ -320,10 +319,13 @@ else()
 endif()
 
 # compile main library.
-set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
+if(HAS_PANGOLIN)
+	set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${Pangolin_LIBRARIES} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
+else()
+	set(DMVIO_LINKED_LIBRARIES boost_system cxsparse ${BOOST_THREAD_LIBRARY} ${LIBZIP_LIBRARY} ${OpenCV_LIBS} gtsam ${YAML_CPP_LIBRARIES} ${STACKTRACE_LIBRARIES})
+endif()
 
 include_directories( ${CSPARSE_INCLUDE_DIR} ${CHOLMOD_INCLUDE_DIR} ${YAML_CPP_INCLUDE_DIR})
-
 add_library(dmvio ${dso_SOURCE_FILES} ${dmvio_SOURCE_FILES} ${dso_opencv_SOURCE_FILES} ${dso_pangolin_SOURCE_FILES})
 set_property(TARGET dmvio PROPERTY POSITION_INDEPENDENT_CODE ON)
 add_library(GSI SHARED ${3DGS_Integration_SOURCE_FILES})
@@ -341,11 +343,17 @@ target_link_libraries(gaussian_viewer
 		glfw
 		OpenGL::GL)
 
-# build main executable (only if we have both OpenCV and Pangolin)
-if (OpenCV_FOUND AND Pangolin_FOUND)
+# build main executable (only if we have OpenCV)
+if (OpenCV_FOUND)
+if (HAS_PANGOLIN)
 	message("--- compiling dmvio_dataset.")
 	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_dataset.cpp)
-    target_link_libraries(dmvio_dataset PRIVATE GSI gaussian_viewer)
+	target_link_libraries(dmvio_dataset PRIVATE GSI gaussian_viewer)
+else()
+	message("--- compiling dmvio_dataset.")
+	add_executable(dmvio_dataset ${PROJECT_SOURCE_DIR}/example/main_dmvio_no_pango.cpp)
+	target_link_libraries(dmvio_dataset PRIVATE GSI gaussian_viewer)
+endif()
 else()
 	message("--- not building dmvio_dataset, since either don't have openCV or Pangolin.")
 endif()
