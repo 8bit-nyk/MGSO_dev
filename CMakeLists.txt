@@ -191,14 +191,13 @@ set(dso_SOURCE_FILES
 		${DSO_SOURCE_DIR}/util/globalCalib.cpp
 		)
 
-set(dmvio_SOURCE_FILES
+set(dmvio_SOURCE_FILES_no_GUI
 		dmvio/IMU/IMUIntegration.cpp
 		dmvio/GTSAMIntegration/Sim3GTSAM.cpp
         dmvio/IMUInitialization/GravityInitializer.cpp
 		dmvio/IMU/IMUTypes.cpp
 		dmvio/IMU/IMUSettings.cpp
 		dmvio/util/TimeMeasurement.cpp
-		dmvio/util/SettingsUtil.cpp
 		dmvio/GTSAMIntegration/BAGTSAMIntegration.cpp
 		dmvio/IMU/CoarseIMULogic.cpp
 		dmvio/IMU/BAIMULogic.cpp
@@ -290,6 +289,18 @@ else ()
 	set(dso_pangolin_SOURCE_FILES )
 	set(HAS_PANGOLIN 0)
 endif ()
+
+if(HAS_PANGOLIN)
+	set(dmvio_SOURCE_FILES
+		${dmvio_SOURCE_FILES_no_GUI}
+		dmvio/util/SettingsUtil.cpp
+	)
+else()
+	set(dmvio_SOURCE_FILES
+		${dmvio_SOURCE_FILES_no_GUI}
+		dmvio/util/SettingsUtil_no_pango.cpp
+	)
+endif()
 
 # decide if we have openCV
 if (OpenCV_FOUND)
