@@ -208,7 +208,7 @@ void ImGuiViewer::run()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // Main loop
-    while(!viewer_isStopped() && !glfwWindowShouldClose(window))
+    while(!viewer_isStopped() && !glfwWindowShouldClose(window) && GSviewer->running)
     {
         //--------------Poll and handle events (inputs, window resize, etc.)--------------
         glfwPollEvents();

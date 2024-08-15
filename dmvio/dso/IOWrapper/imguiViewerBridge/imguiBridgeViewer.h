@@ -118,6 +118,7 @@ public:
 
         void join() override
         {
+            haveLiveImage = false;
             running = false;
         }
 

@@ -89,7 +89,7 @@ find_package(realsense2 REQUIRED)
 
 # optional
 find_package(LibZip QUIET)
-#  find_package(Pangolin)
+find_package(Pangolin)
 
 
 # Includes
@@ -285,6 +285,7 @@ if (Pangolin_FOUND)
 			${DSO_SOURCE_DIR}/IOWrapper/Pangolin/PangolinDSOViewer.cpp
 			${DSO_SOURCE_DIR}/IOWrapper/Pangolin/FollowCamMode.cpp)
 	set(HAS_PANGOLIN 1)
+	add_definitions( -DPANGO_USED=${HAS_PANGOLIN} )
 else ()
 	message("--- could not find PANGOLIN, not compiling with pangolin library.")
 	set(dso_pangolin_SOURCE_FILES )
