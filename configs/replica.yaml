@@ -1,3 +1,2 @@
-parent: /preset0.yaml
-setting_minGradHistAdd: 0.25
-setting_minGradHistCut: 0.6
+parent: /noimu.yaml
+
