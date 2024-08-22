@@ -84,23 +84,6 @@ public:
     void increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration);
     void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration);
 
-    void applyScaledTransformation(
-        const float s = 1.0,
-        const Sophus::SE3f T = Sophus::SE3f(Eigen::Matrix3f::Identity(), Eigen::Vector3f::Zero()));
-    void scaledTransformationPostfix(
-        torch::Tensor& new_xyz,
-        torch::Tensor& new_scaling);
-
-    void scaledTransformVisiblePointsOfKeyframe(
-        torch::Tensor& point_not_transformed_flags,
-        torch::Tensor& diff_pose,
-        torch::Tensor& kf_world_view_transform,
-        torch::Tensor& kf_full_proj_transform,
-        const int kf_creation_iter,
-        const int stable_num_iter_existence,
-        int& num_transformed,
-        const float scale = 1.0f);
-
     void trainingSetup(const GaussianOptimizationParams& training_args);
     float updateLearningRate(int step);
     void setPositionLearningRate(float position_lr);
@@ -111,7 +94,7 @@ public:
 
     void resetOpacity();
     torch::Tensor replaceTensorToOptimizer(torch::Tensor& t, int tensor_idx);
-
+    
     void prunePoints(torch::Tensor& mask);
 
     void densificationPostfix(
@@ -153,15 +136,13 @@ public:
     float percentDense();
     void setPercentDense(const float percent_dense);
 
-protected:
-    float exponLrFunc(int step);
-
 public:
     torch::DeviceType device_type_;
 
     int active_sh_degree_;
     int max_sh_degree_;
 
+    GEN_UTIL::Expon_lr_func xyz_scheduler_args_;
     torch::Tensor xyz_;
     torch::Tensor features_dc_;
     torch::Tensor features_rest_;
@@ -188,11 +169,5 @@ public:
     torch::Tensor sparse_points_color_;
 
 protected:
-    float lr_init_;
-    float lr_final_;
-    int lr_delay_steps_;
-    float lr_delay_mult_;
-    int max_steps_;
-
     std::mutex model_mutex_settings_;
 };

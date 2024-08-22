@@ -37,17 +37,6 @@ GaussianRasterizerFunction::forward(
     torch::Tensor rotations,
     torch::Tensor cov3Ds_precomp,
     GaussianRasterizationSettings raster_settings)
-    // torch::Tensor bg,
-    // float scale_modifier,
-    // torch::Tensor viewmatrix,
-    // torch::Tensor projmatrix,
-    // float tan_fovx,
-    // float tan_fovy,
-    // int image_height,
-    // int image_width,
-    // int sh_degree,
-    // torch::Tensor campos,
-    // bool prefiltered)
 {
     // Invoke C++/CUDA rasterizer
     auto rasterization_result = RasterizeGaussiansCUDA(
@@ -165,17 +154,7 @@ GaussianRasterizerFunction::backward(
         std::get<6>(rasterization_backward_result)/*dL_dscales*/,
         std::get<7>(rasterization_backward_result)/*dL_drotations*/,
         std::get<4>(rasterization_backward_result)/*dL_dcov3D*/,
-        torch::Tensor()//,
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor()
+        torch::Tensor()
     };
 }
 
