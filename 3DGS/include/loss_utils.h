@@ -25,22 +25,18 @@
 namespace loss_utils
 {
 
-inline torch::Tensor l1_loss(torch::Tensor &network_output, torch::Tensor &gt)
+inline torch::Tensor l1_loss(const torch::Tensor &network_output, const torch::Tensor &gt)
 {
     return torch::abs(network_output - gt).mean();
 }
 
-inline torch::Tensor psnr(torch::Tensor &img1, torch::Tensor &img2)
+inline torch::Tensor psnr(const torch::Tensor &img1, const torch::Tensor &img2)
 {
     auto mse = torch::pow(img1 - img2, 2).mean();
     return 10.0f * torch::log10(1.0f / mse);
 }
 
-/** def psnr(img1, img2):
- *     mse = (((img1 - img2)) ** 2).view(img1.shape[0], -1).mean(1, keepdim=True)
- *     return 20 * torch.log10(1.0 / torch.sqrt(mse))
- */
-inline torch::Tensor psnr_gaussian_splatting(torch::Tensor &img1, torch::Tensor &img2)
+inline torch::Tensor psnr_gaussian_splatting(const torch::Tensor &img1, const torch::Tensor &img2)
 {
     auto mse = torch::pow(img1 - img2, 2).view({img1.size(0) , -1}).mean(1, /*keepdim=*/true);
     return 20.0f * torch::log10(1.0f / torch::sqrt(mse)).mean();
@@ -73,6 +69,11 @@ inline torch::autograd::Variable create_window(
     return window;
 }
 
+// Image Quality Assessment: From Error Visibility to
+// Structural Similarity (SSIM), Wang et al. 2004
+// The SSIM value lies between -1 and 1, where 1 means perfect similarity.
+// It's considered a better metric than mean squared error for perceptual image quality as it considers changes in structural information,
+// luminance, and contrast.
 inline torch::Tensor _ssim(
     torch::Tensor &img1,
     torch::Tensor &img2,
@@ -117,7 +118,6 @@ inline torch::Tensor ssim(
     auto channel = img1.size(-3);
     auto window = create_window(window_size, channel, device_type);
 
-    // window = window.to(img1.device());
     window = window.type_as(img1);
 
     return _ssim(img1, img2, window, window_size, channel, size_average);

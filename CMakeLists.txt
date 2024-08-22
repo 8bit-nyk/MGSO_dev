@@ -246,6 +246,7 @@ add_library(gaussian_mapper SHARED
 		3DGS/include/point3d.h
 		3DGS/include/types.h
 		3DGS/src/gaussian_keyframe.cpp
+		3DGS/src/gaussian_model_utils.cpp
 		3DGS/src/gaussian_model.cpp
 		3DGS/src/gaussian_parameters.cpp
 		3DGS/src/gaussian_rasterizer.cpp

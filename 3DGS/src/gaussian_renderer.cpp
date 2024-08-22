@@ -42,16 +42,6 @@ GaussianRenderer::render(
     float scaling_modifier,
     bool use_override_color)
 {
-    // Create zero tensor. We will use it to make pytorch return gradients of the 2D (screen-space) means
-    auto screenspace_points = torch::zeros_like(pc->getXYZ(),
-        torch::TensorOptions().dtype(pc->getXYZ().dtype()).requires_grad(true).device(torch::kCUDA));
-    try {
-        screenspace_points.retain_grad();
-    }
-    catch (const std::exception& e) {
-        ; // pass
-    }
-
     // Set up rasterization configuration
     float tanfovx = std::tan(viewpoint_camera->FoVx_ * 0.5f);
     float tanfovy = std::tan(viewpoint_camera->FoVy_ * 0.5f);
@@ -72,19 +62,21 @@ GaussianRenderer::render(
 
     GaussianRasterizer rasterizer(raster_settings);
 
+
     auto means3D = pc->getXYZ();
+    // Create zero tensor. We will use it to make pytorch return gradients of the 2D (screen-space) means
+    auto screenspace_points = torch::zeros_like(pc->getXYZ(),
+        torch::TensorOptions().dtype(pc->getXYZ().dtype()).requires_grad(true).device(torch::kCUDA));
+    try {screenspace_points.retain_grad();}
+    catch (const std::exception& e) {;} // pass
     auto means2D = screenspace_points;
     auto opacity = pc->getOpacityActivation();
 
     /* If precomputed 3d covariance is provided, use it. If not, then it will be computed from
        scaling / rotation by the rasterizer. 
      */
-    bool has_scales = false,
-         has_rotations = false,
-         has_cov3D_precomp = false;
-    torch::Tensor scales,
-                  rotations,
-                  cov3D_precomp;
+    bool has_scales = false, has_rotations = false, has_cov3D_precomp = false;
+    torch::Tensor scales, rotations, cov3D_precomp;
     if (pipe.compute_cov3D_) {
         cov3D_precomp = pc->getCovarianceActivation();
         has_cov3D_precomp = true;
@@ -99,10 +91,8 @@ GaussianRenderer::render(
     /* If precomputed colors are provided, use them. Otherwise, if it is desired to precompute colors
        from SHs in Python, do it. If not, then SH -> RGB conversion will be done by rasterizer.
      */
-    bool has_shs = false,
-         has_color_precomp = false;
-    torch::Tensor shs,
-                  colors_precomp;
+    bool has_shs = false, has_color_precomp = false;
+    torch::Tensor shs, colors_precomp;
     if (use_override_color) {
         colors_precomp = override_color;
         has_color_precomp = true;
@@ -124,7 +114,7 @@ GaussianRenderer::render(
     }
 
     // Rasterize visible Gaussians to image, obtain their radii (on screen). 
-    auto rasterizer_result = rasterizer.forward(
+    auto [rendered_image, radii] = rasterizer.forward(
         means3D,
         means2D,
         opacity,
@@ -139,15 +129,13 @@ GaussianRenderer::render(
         rotations,
         cov3D_precomp
     );
-    auto rendered_image = std::get<0>(rasterizer_result);
-    auto radii = std::get<1>(rasterizer_result);
 
     /* Those Gaussians that were frustum culled or had a radius of 0 were not visible.
        They will be excluded from value updates used in the splitting criteria.
      */
     return std::make_tuple(
         rendered_image,     /*render*/
-        screenspace_points, /*viewspace_points*/
+        means2D,            /*viewspace_points*/
         radii > 0,          /*visibility_filter*/
         radii               /*radii*/
     );

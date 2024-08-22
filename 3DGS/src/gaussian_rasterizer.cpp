@@ -15,16 +15,25 @@
 
 #include "3DGS/include/gaussian_rasterizer.h"
 
-torch::Tensor
-GaussianRasterizer::markVisibleGaussians(
-    torch::Tensor &positions)
-{
-    // Mark visible points (based on frustum culling for camera) with a boolean
-    torch::NoGradGuard no_grad;
-    auto raster_settings = this->raster_settings_;
-    return markVisible(positions, raster_settings.viewmatrix_, raster_settings.projmatrix_);
-}
 
+
+// ----- GaussianRasterizerFunction -----
+
+/**
+ * @brief Calls the C++/CUDA rasterizer
+ * 
+ * @param ctx 
+ * @param means3D 
+ * @param means2D 
+ * @param sh 
+ * @param colors_precomp 
+ * @param opacities 
+ * @param scales 
+ * @param rotations 
+ * @param cov3Ds_precomp 
+ * @param raster_settings 
+ * @return torch::autograd::tensor_list 
+ */
 torch::autograd::tensor_list
 GaussianRasterizerFunction::forward(
     torch::autograd::AutogradContext *ctx,
@@ -37,20 +46,10 @@ GaussianRasterizerFunction::forward(
     torch::Tensor rotations,
     torch::Tensor cov3Ds_precomp,
     GaussianRasterizationSettings raster_settings)
-    // torch::Tensor bg,
-    // float scale_modifier,
-    // torch::Tensor viewmatrix,
-    // torch::Tensor projmatrix,
-    // float tan_fovx,
-    // float tan_fovy,
-    // int image_height,
-    // int image_width,
-    // int sh_degree,
-    // torch::Tensor campos,
-    // bool prefiltered)
 {
     // Invoke C++/CUDA rasterizer
-    auto rasterization_result = RasterizeGaussiansCUDA(
+    auto [num_rendered, color, radii, geomBuffer, binningBuffer, imgBuffer] = 
+    RasterizeGaussiansCUDA(
         raster_settings.bg_,
         means3D,
         colors_precomp,
@@ -70,13 +69,6 @@ GaussianRasterizerFunction::forward(
         raster_settings.campos_,
         raster_settings.prefiltered_
     );
-
-    auto num_rendered = std::get<0>(rasterization_result);
-    auto color = std::get<1>(rasterization_result);
-    auto radii = std::get<2>(rasterization_result);
-    auto geomBuffer = std::get<3>(rasterization_result);
-    auto binningBuffer = std::get<4>(rasterization_result);
-    auto imgBuffer = std::get<5>(rasterization_result);
 
     // Keep relevant tensors for backward
     ctx->saved_data["num_rendered"] = num_rendered;
@@ -102,20 +94,20 @@ GaussianRasterizerFunction::forward(
     return {color, radii};
 }
 
+/**
+ * @brief Calls the C++/CUDA backwards rasterizer
+ * 
+ * @param ctx 
+ * @param grad_outputs 
+ * @return torch::autograd::tensor_list 
+ */
 torch::autograd::tensor_list
 GaussianRasterizerFunction::backward(
     torch::autograd::AutogradContext *ctx,
     torch::autograd::tensor_list grad_outputs)
 {
-    // Restore necessary values from context
-    auto num_rendered = ctx->saved_data["num_rendered"].toInt();
-    auto scale_modifier = static_cast<float>(ctx->saved_data["scale_modifier"].toDouble());
-    auto tanfovx = static_cast<float>(ctx->saved_data["tanfovx"].toDouble());
-    auto tanfovy = static_cast<float>(ctx->saved_data["tanfovy"].toDouble());
-    auto sh_degree = ctx->saved_data["sh_degree"].toInt();
-
+    // Restore necessary values from context (obtained from forward)
     auto saved = ctx->get_saved_variables();
-
     auto bg = saved[0];
     auto viewmatrix = saved[1];
     auto projmatrix = saved[2];
@@ -131,54 +123,85 @@ GaussianRasterizerFunction::backward(
     auto binningBuffer = saved[12];
     auto imgBuffer = saved[13];
 
-    // Compute gradients for relevant tensors by invoking backward method
     auto grad_out_color = grad_outputs[0];
-    auto rasterization_backward_result = RasterizeGaussiansBackwardCUDA(
+
+    // Compute gradients for relevant tensors by invoking backward method
+    auto [grad_means2D, grad_colors_precomp, grad_opacities, grad_means3D, grad_cov3Ds_precomp, grad_sh, grad_scales, grad_rotations] = 
+    RasterizeGaussiansBackwardCUDA(
         bg,
         means3D,
         radii,
         colors_precomp,
         scales,
         rotations,
-        scale_modifier,
+        static_cast<float>(ctx->saved_data["scale_modifier"].toDouble()),
         cov3Ds_precomp,
         viewmatrix,
         projmatrix,
-        tanfovx,
-        tanfovy,
+        static_cast<float>(ctx->saved_data["tanfovx"].toDouble()),
+        static_cast<float>(ctx->saved_data["tanfovy"].toDouble()),
         grad_out_color,
         sh,
-        sh_degree,
+        ctx->saved_data["sh_degree"].toInt(),
         campos,
         geomBuffer,
-        num_rendered,
+        ctx->saved_data["num_rendered"].toInt(),
         binningBuffer,
         imgBuffer
     );
 
     return {
-        std::get<3>(rasterization_backward_result)/*dL_dmeans3D*/,
-        std::get<0>(rasterization_backward_result)/*dL_dmeans2D*/,
-        std::get<5>(rasterization_backward_result)/*dL_dsh*/,
-        std::get<1>(rasterization_backward_result)/*dL_dcolors*/,
-        std::get<2>(rasterization_backward_result)/*dL_dopacity*/,
-        std::get<6>(rasterization_backward_result)/*dL_dscales*/,
-        std::get<7>(rasterization_backward_result)/*dL_drotations*/,
-        std::get<4>(rasterization_backward_result)/*dL_dcov3D*/,
-        torch::Tensor()//,
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor(),
-        // torch::Tensor()
+        grad_means3D,
+        grad_means2D,
+        grad_sh,
+        grad_colors_precomp,
+        grad_opacities,
+        grad_scales,
+        grad_rotations,
+        grad_cov3Ds_precomp,
+        torch::Tensor()
     };
 }
 
+
+// ----- GaussianRasterizer -----
+/**
+ * @brief Marks Gaussians visable
+ * 
+ * @param positions 
+ * @return torch::Tensor 
+ */
+torch::Tensor
+GaussianRasterizer::markVisibleGaussians(
+    torch::Tensor &positions)
+{
+    // Mark visible points (based on frustum culling for camera) with a boolean
+    torch::NoGradGuard no_grad;
+    auto raster_settings = this->raster_settings_;
+    return markVisible(positions, raster_settings.viewmatrix_, raster_settings.projmatrix_);
+}
+
+/**
+ * @brief Applies the forward function of GaussianRasterizerFunction
+ * 
+ * Note that this is part of GaussianRasterizer while 
+ * the GaussianRasterizerFunction has its own forward
+ * 
+ * @param means3D 
+ * @param means2D 
+ * @param opacities 
+ * @param has_shs 
+ * @param has_colors_precomp 
+ * @param has_scales 
+ * @param has_rotations 
+ * @param has_cov3D_precomp 
+ * @param shs 
+ * @param colors_precomp 
+ * @param scales 
+ * @param rotations 
+ * @param cov3D_precomp 
+ * @return std::tuple<torch::Tensor, torch::Tensor> 
+ */
 std::tuple<torch::Tensor, torch::Tensor>
 GaussianRasterizer::forward(
     torch::Tensor means3D,
@@ -206,6 +229,7 @@ GaussianRasterizer::forward(
         || ((has_scales/*scales is not None*/ || has_rotations/*rotations is not None*/) && has_cov3D_precomp/*cov3D_precomp is not None*/))
         throw std::runtime_error("Please provide exactly one of either scale/rotation pair or precomputed 3D covariance!");
 
+    // Check if tensors are undefined, and if so, initialize them
     torch::TensorOptions options;
     if (!has_shs)
         shs = torch::tensor({}, options.device(torch::kCUDA));
@@ -218,6 +242,7 @@ GaussianRasterizer::forward(
     if (!has_cov3D_precomp)
         cov3D_precomp = torch::tensor({}, options.device(torch::kCUDA));
 
+    // This will call the apply() fuction of GaussianRasterizerFunction
     auto result = rasterizeGaussians(
         means3D,
         means2D,

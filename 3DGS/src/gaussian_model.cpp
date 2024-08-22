@@ -29,8 +29,7 @@
  * @param sh_degree 
  */
 GaussianModel::GaussianModel(const int sh_degree)
-    : active_sh_degree_(0), spatial_lr_scale_(0.0),
-      lr_delay_steps_(0), lr_delay_mult_(1.0), max_steps_(1000000)
+    : active_sh_degree_(0), spatial_lr_scale_(0.0)
 {
     this->max_sh_degree_ = sh_degree;
 
@@ -44,8 +43,7 @@ GaussianModel::GaussianModel(const int sh_degree)
 }
 
 GaussianModel::GaussianModel(const GaussianModelParams &model_params)
-    : active_sh_degree_(0), spatial_lr_scale_(0.0),
-      lr_delay_steps_(0), lr_delay_mult_(1.0), max_steps_(1000000)
+    : active_sh_degree_(0), spatial_lr_scale_(0.0)
 {
     this->max_sh_degree_ = model_params.sh_degree_;
 
@@ -88,7 +86,7 @@ torch::Tensor GaussianModel::getCovarianceActivation(int scaling_modifier)
 {
     // build_rotation
     auto r = this->rotation_;
-    auto R = general_utils::build_rotation(r);
+    auto R = GEN_UTIL::build_rotation(r);
 
     // build_scaling_rotation(scaling_modifier * scaling(Activation), rotation(_))
     auto s = scaling_modifier * this->getScalingActivation();
@@ -174,7 +172,7 @@ void GaussianModel::createFromPcd(
     torch::Tensor rots = torch::zeros({fused_point_cloud.size(0), 4}, torch::TensorOptions().device(device_type_));
     rots.index({torch::indexing::Slice(), 0}) = 1;
 
-    torch::Tensor opacities = general_utils::inverse_sigmoid(
+    torch::Tensor opacities = GEN_UTIL::inverse_sigmoid(
         0.1f * torch::ones(
                    {fused_point_cloud.size(0), 1},
                    torch::TensorOptions().dtype(torch::kFloat).device(device_type_)));
@@ -258,7 +256,7 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
         {new_point_cloud.size(0), 4},
          torch::TensorOptions().device(device_type_));
     rots.index({torch::indexing::Slice(), 0}) = 1;
-    torch::Tensor opacities = general_utils::inverse_sigmoid(
+    torch::Tensor opacities = GEN_UTIL::inverse_sigmoid(
         0.1f * torch::ones(
                    {new_point_cloud.size(0), 1},
                    torch::TensorOptions().dtype(torch::kFloat).device(device_type_)));
@@ -345,7 +343,7 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
         {new_point_cloud.size(0), 4},
          torch::TensorOptions().device(device_type_));
     rots.index({torch::indexing::Slice(), 0}) = 1;
-    torch::Tensor opacities = general_utils::inverse_sigmoid(
+    torch::Tensor opacities = GEN_UTIL::inverse_sigmoid(
         0.1f * torch::ones(
                    {new_point_cloud.size(0), 1},
                    torch::TensorOptions().dtype(torch::kFloat).device(device_type_)));
@@ -392,110 +390,15 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
 }
 
 
-void GaussianModel::applyScaledTransformation(
-    const float s,
-    const Sophus::SE3f T)
-{
-    torch::NoGradGuard no_grad;
-    // pt <- (s * Ryw * pt + tyw)
-    this->xyz_ *= s;
-    torch::Tensor T_tensor =
-        tensor_utils::EigenMatrix2TorchTensor(T.matrix(), device_type_).transpose(0, 1);
-    transformPoints(this->xyz_, T_tensor);
-
-// torch::Tensor scales;
-// torch::Tensor point_cloud_copy = this->xyz_.clone();
-// torch::Tensor dist2 = torch::clamp_min(distCUDA2(point_cloud_copy), 0.0000001);
-// scales = torch::log(torch::sqrt(dist2));
-// auto scales_ndimension = scales.ndimension();
-// scales = scales.unsqueeze(scales_ndimension).repeat({1, 3});
-    this->scaling_ *= s;
-    scaledTransformationPostfix(this->xyz_, this->scaling_);
-}
-
-void GaussianModel::scaledTransformationPostfix(
-    torch::Tensor& new_xyz,
-    torch::Tensor& new_scaling)
-{
-    // param_groups[0] = xyz_
-    torch::Tensor optimizable_xyz = this->replaceTensorToOptimizer(new_xyz, 0);
-    // param_groups[4] = scaling_
-    torch::Tensor optimizable_scaling = this->replaceTensorToOptimizer(new_scaling, 4);
-
-    this->xyz_ = optimizable_xyz;
-    this->scaling_ = optimizable_scaling;
-
-    this->Tensor_vec_xyz_ = {this->xyz_};
-    this->Tensor_vec_scaling_ = {this->scaling_};
-}
-
-void GaussianModel::scaledTransformVisiblePointsOfKeyframe(
-    torch::Tensor& point_not_transformed_flags,
-    torch::Tensor& diff_pose,
-    torch::Tensor& kf_world_view_transform,
-    torch::Tensor& kf_full_proj_transform,
-    const int kf_creation_iter,
-    const int stable_num_iter_existence,
-    int& num_transformed,
-    const float scale)
-{
-    torch::NoGradGuard no_grad;
-
-    torch::Tensor points = this->getXYZ();
-    torch::Tensor rots = this->getRotationActivation();
-    // torch::Tensor scales = this->scaling_;// * scale;
-
-    torch::Tensor point_unstable_flags = torch::where(
-        torch::abs(this->exist_since_iter_ - kf_creation_iter) < stable_num_iter_existence,
-        true,
-        false);
-
-    scaleAndTransformThenMarkVisiblePoints(
-        points,
-        rots,
-        point_not_transformed_flags,
-        point_unstable_flags,
-        diff_pose,
-        kf_world_view_transform,
-        kf_full_proj_transform,
-        num_transformed,
-        scale
-    );
-
-// torch::Tensor point_cloud_copy = points.clone();
-// torch::Tensor dist2 = torch::clamp_min(distCUDA2(point_cloud_copy), 0.0000001);
-// torch::Tensor scales = torch::log(torch::sqrt(dist2));
-// auto scales_ndimension = scales.ndimension();
-// scales = scales.unsqueeze(scales_ndimension).repeat({1, 3});
-
-    // Postfix
-    // ==================================
-    // param_groups[0] = xyz_
-    // param_groups[1] = feature_dc_
-    // param_groups[2] = feature_rest_
-    // param_groups[3] = opacity_
-    // param_groups[4] = scaling_
-    // param_groups[5] = rotation_
-    // ==================================
-    torch::Tensor optimizable_xyz = this->replaceTensorToOptimizer(points, 0);
-    // torch::Tensor optimizable_scaling = this->replaceTensorToOptimizer(scales, 4);
-    torch::Tensor optimizable_rots = this->replaceTensorToOptimizer(rots, 5);
-
-    this->xyz_ = optimizable_xyz;
-    // this->scaling_ = optimizable_scaling;
-    this->rotation_ = optimizable_rots;
-
-    this->Tensor_vec_xyz_ = {this->xyz_};
-    // this->Tensor_vec_scaling_ = {this->scaling_};
-    this->Tensor_vec_rotation_ = {this->rotation_};
-}
-
-
 void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_args)
 {
     setPercentDense(training_args.percent_dense_);
     this->xyz_gradient_accum_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
     this->denom_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
+    this->xyz_scheduler_args_ = GEN_UTIL::Expon_lr_func(training_args.position_lr_init_ * this->spatial_lr_scale_,
+                                              training_args.position_lr_final_ * this->spatial_lr_scale_,
+                                              training_args.position_lr_delay_mult_,
+                                              training_args.position_lr_max_steps_);
 
     torch::optim::AdamOptions adam_options;
     adam_options.set_lr(0.0);
@@ -518,27 +421,6 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
 
     optimizer_->add_param_group(Tensor_vec_rotation_);
     optimizer_->param_groups()[5].options().set_lr(training_args.rotation_lr_);
-
-    // get_expon_lr_func
-    lr_init_ = training_args.position_lr_init_ * this->spatial_lr_scale_;
-    lr_final_ = training_args.position_lr_final_ * this->spatial_lr_scale_;
-    lr_delay_mult_ = training_args.position_lr_delay_mult_;
-    max_steps_ = training_args.position_lr_max_steps_;
-}
-
-
-float GaussianModel::updateLearningRate(int step)
-{
-    // def update_learning_rate(self, iteration):
-    //     ''' Learning rate scheduling per step '''
-    //     for param_group in self.optimizer.param_groups:
-    //         if param_group["name"] == "xyz":
-    //             lr = self.xyz_scheduler_args(iteration)
-    //             param_group['lr'] = lr
-    //             return lr
-    float lr = this->exponLrFunc(step);
-    optimizer_->param_groups()[0].options().set_lr(lr); // Tensor_vec_xyz_
-    return lr;
 }
 
 
@@ -550,6 +432,13 @@ float GaussianModel::updateLearningRate(int step)
 // param_groups[4] = scaling_
 // param_groups[5] = rotation_
 // ==================================
+float GaussianModel::updateLearningRate(int step)
+{
+    float lr = xyz_scheduler_args_(step);
+    optimizer_->param_groups()[0].options().set_lr(lr); // Tensor_vec_xyz_
+    return lr;
+}
+
 void GaussianModel::setPositionLearningRate(float position_lr)
 {
     optimizer_->param_groups()[0].options().set_lr(position_lr * this->spatial_lr_scale_);
@@ -579,7 +468,7 @@ void GaussianModel::setRotationLearningRate(float rot_lr)
 
 void GaussianModel::resetOpacity()
 {
-    torch::Tensor opacities_new = general_utils::inverse_sigmoid(
+    torch::Tensor opacities_new = GEN_UTIL::inverse_sigmoid(
         torch::min(
             this->getOpacityActivation(),
             torch::ones_like(this->getOpacityActivation() * 0.01)));
@@ -642,6 +531,7 @@ void GaussianModel::prunePoints(torch::Tensor& mask)
         }
     }
 
+
     // ==================================
     // param_groups[0] = xyz_
     // param_groups[1] = feature_dc_
@@ -662,7 +552,6 @@ void GaussianModel::prunePoints(torch::Tensor& mask)
     this->exist_since_iter_ = this->exist_since_iter_.index({valid_points_mask});
 
     this->xyz_gradient_accum_ = this->xyz_gradient_accum_.index({valid_points_mask});
-
     this->denom_ = this->denom_.index({valid_points_mask});
     this->max_radii2D_ = this->max_radii2D_.index({valid_points_mask});
 }
@@ -716,6 +605,7 @@ void GaussianModel::densificationPostfix(
         }
     }
 
+
     // ==================================
     // param_groups[0] = xyz_
     // param_groups[1] = feature_dc_
@@ -748,28 +638,30 @@ void GaussianModel::densifyAndSplit(
     int N)
 {
     int n_init_points = this->getXYZ().size(0);
+
     // Extract points that satisfy the gradient condition
-    auto padded_grad = torch::zeros({n_init_points}, torch::TensorOptions().device(device_type_));
+    torch::Tensor padded_grad = torch::zeros({n_init_points}, torch::TensorOptions().device(device_type_));
     padded_grad.slice(/*dim=*/0L, /*start=*/0, /*end=*/grads.size(0)).copy_(grads.squeeze());
-    auto selected_pts_mask = torch::where(padded_grad >= grad_threshold, true, false);
+    torch::Tensor selected_pts_mask = torch::where(padded_grad >= grad_threshold, true, false);
     selected_pts_mask = torch::logical_and(
         selected_pts_mask,
         std::get<0>(torch::max(this->getScalingActivation(), /*dim=*/1)) > percentDense() * scene_extent
     );
 
-    auto stds = this->getScalingActivation().index({selected_pts_mask}).repeat({N, 1});
-    auto means = torch::zeros({stds.size(0), 3}, torch::TensorOptions().device(device_type_));
-    auto samples = at::normal(means, stds);
-    auto r_masked = this->rotation_.index({selected_pts_mask});
-    auto rots = general_utils::build_rotation(r_masked).repeat({N, 1, 1});
-    auto new_xyz = torch::bmm(rots, samples.unsqueeze(-1)).squeeze(-1) + this->getXYZ().index({selected_pts_mask}).repeat({N, 1});
-    auto new_scaling = torch::log(this->getScalingActivation().index({selected_pts_mask}).repeat({N, 1}) / (0.8 * N)); // scaling_inverse_activation
-    auto new_rotation = this->rotation_.index({selected_pts_mask}).repeat({N, 1});
-    auto new_features_dc = this->features_dc_.index({selected_pts_mask}).repeat({N, 1, 1});
-    auto new_features_rest = this->features_rest_.index({selected_pts_mask}).repeat({N, 1, 1});
-    auto new_opacity = this->opacity_.index({selected_pts_mask}).repeat({N, 1});
+    torch::Tensor stds = this->getScalingActivation().index({selected_pts_mask}).repeat({N, 1});
+    torch::Tensor means = torch::zeros({stds.size(0), 3}, torch::TensorOptions().device(device_type_));
+    torch::Tensor samples = at::normal(means, stds);
+    torch::Tensor r_masked = this->rotation_.index({selected_pts_mask});
+    torch::Tensor rots = GEN_UTIL::build_rotation(r_masked).repeat({N, 1, 1});
 
-    auto new_exist_since_iter = this->exist_since_iter_.index({selected_pts_mask}).repeat({N});
+    torch::Tensor new_xyz = torch::bmm(rots, samples.unsqueeze(-1)).squeeze(-1) + this->getXYZ().index({selected_pts_mask}).repeat({N, 1});
+    torch::Tensor new_scaling = torch::log(this->getScalingActivation().index({selected_pts_mask}).repeat({N, 1}) / (0.8 * N)); // scaling_inverse_activation
+    torch::Tensor new_rotation = this->rotation_.index({selected_pts_mask}).repeat({N, 1});
+    torch::Tensor new_features_dc = this->features_dc_.index({selected_pts_mask}).repeat({N, 1, 1});
+    torch::Tensor new_features_rest = this->features_rest_.index({selected_pts_mask}).repeat({N, 1, 1});
+    torch::Tensor new_opacity = this->opacity_.index({selected_pts_mask}).repeat({N, 1});
+
+    torch::Tensor new_exist_since_iter = this->exist_since_iter_.index({selected_pts_mask}).repeat({N});
 
     this->densificationPostfix(
         new_xyz,
@@ -781,7 +673,7 @@ void GaussianModel::densifyAndSplit(
         new_exist_since_iter
     );
 
-    auto prune_filter = torch::cat({
+    torch::Tensor prune_filter = torch::cat({
         selected_pts_mask,
         torch::zeros({(N * selected_pts_mask.sum()).item<int>()}, torch::TensorOptions().device(device_type_).dtype(torch::kBool))
     });
@@ -794,20 +686,20 @@ void GaussianModel::densifyAndClone(
     float scene_extent)
 {
     // Extract points that satisfy the gradient condition
-    auto selected_pts_mask = torch::where(torch::frobenius_norm(grads, /*dim=*/-1) >= grad_threshold, true, false);
+    torch::Tensor selected_pts_mask = torch::where(torch::frobenius_norm(grads, /*dim=*/-1) >= grad_threshold, true, false);
     selected_pts_mask = torch::logical_and(
         selected_pts_mask,
         std::get<0>(torch::max(this->getScalingActivation(), /*dim=*/1)) <= percentDense() * scene_extent
     );
 
-    auto new_xyz = this->xyz_.index({selected_pts_mask});
-    auto new_features_dc = this->features_dc_.index({selected_pts_mask});
-    auto new_features_rest = this->features_rest_.index({selected_pts_mask});
-    auto new_opacities = this->opacity_.index({selected_pts_mask});
-    auto new_scaling = this->scaling_.index({selected_pts_mask});
-    auto new_rotation = this->rotation_.index({selected_pts_mask});
+    torch::Tensor new_xyz = this->xyz_.index({selected_pts_mask});
+    torch::Tensor new_features_dc = this->features_dc_.index({selected_pts_mask});
+    torch::Tensor new_features_rest = this->features_rest_.index({selected_pts_mask});
+    torch::Tensor new_opacities = this->opacity_.index({selected_pts_mask});
+    torch::Tensor new_scaling = this->scaling_.index({selected_pts_mask});
+    torch::Tensor new_rotation = this->rotation_.index({selected_pts_mask});
 
-    auto new_exist_since_iter = this->exist_since_iter_.index({selected_pts_mask});
+    torch::Tensor new_exist_since_iter = this->exist_since_iter_.index({selected_pts_mask});
 
     this->densificationPostfix(
         new_xyz,
@@ -826,13 +718,13 @@ void GaussianModel::densifyAndPrune(
     float extent,
     int max_screen_size)
 {
-    auto grads = this->xyz_gradient_accum_ / this->denom_;
+    torch::Tensor grads = this->xyz_gradient_accum_ / this->denom_;
     grads.index_put_({grads.isnan()}, 0.0f);
     
     this->densifyAndClone(grads, max_grad, extent);
     this->densifyAndSplit(grads, max_grad, extent);
 
-    auto prune_mask = (this->getOpacityActivation() < min_opacity).squeeze();
+    torch::Tensor prune_mask = (this->getOpacityActivation() < min_opacity).squeeze();
     if (max_screen_size) {
         auto big_points_vs = this->max_radii2D_ > max_screen_size;
         auto big_points_ws = std::get<0>(this->getScalingActivation().max(/*dim=*/1)) > 0.1f * extent;
@@ -859,263 +751,6 @@ void GaussianModel::addDensificationStats(
         this->denom_.index({update_filter}) + 1);
 }
 
-// void GaussianModel::increasePointsIterationsOfExistence(const int i)
-// {
-//     this->exist_since_iter_ += i;
-// }
-
-void GaussianModel::loadPly(std::filesystem::path ply_path)
-{
-    std::ifstream instream_binary(ply_path, std::ios::binary);
-    if (!instream_binary.is_open() || instream_binary.fail())
-        throw std::runtime_error("Fail to open ply file at " + ply_path.string());
-    instream_binary.seekg(0, std::ios::beg);
-
-    tinyply::PlyFile ply_file;
-    ply_file.parse_header(instream_binary);
-
-    std::cout << "\t[ply_header] Type: " << (ply_file.is_binary_file() ? "binary" : "ascii") << std::endl;
-    for (const auto & c : ply_file.get_comments())
-        std::cout << "\t[ply_header] Comment: " << c << std::endl;
-    for (const auto & c : ply_file.get_info())
-        std::cout << "\t[ply_header] Info: " << c << std::endl;
-
-    for (const auto &e : ply_file.get_elements()) {
-        std::cout << "\t[ply_header] element: " << e.name << " (" << e.size << ")" << std::endl;
-        for (const auto &p : e.properties) {
-            std::cout << "\t[ply_header] \tproperty: " << p.name << " (type=" << tinyply::PropertyTable[p.propertyType].str << ")";
-            if (p.isList)
-                std::cout << " (list_type=" << tinyply::PropertyTable[p.listType].str << ")";
-            std::cout << std::endl;
-        }
-    }
-
-    std::shared_ptr<tinyply::PlyData> xyz, f_dc, f_rest, opacity, scales, rot;
-
-    try { xyz = ply_file.request_properties_from_element("vertex", { "x", "y", "z" }); }
-    catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-
-    try { f_dc = ply_file.request_properties_from_element("vertex", { "f_dc_0", "f_dc_1", "f_dc_2" }); }
-    catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-
-    int n_f_rest = ((max_sh_degree_ + 1) * (max_sh_degree_ + 1) - 1) * 3;
-    if (n_f_rest >= 0) {
-        std::vector<std::string> f_rest_element_names(n_f_rest);
-        for (int i = 0; i < n_f_rest; ++i)
-            f_rest_element_names[i] = "f_rest_" + std::to_string(i);
-        try {f_rest = ply_file.request_properties_from_element("vertex", f_rest_element_names); }
-        catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-    }
-
-    try { opacity = ply_file.request_properties_from_element("vertex", { "opacity" }); }
-    catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-
-    try { scales = ply_file.request_properties_from_element("vertex", { "scale_0", "scale_1", "scale_2" }); }
-    catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-
-    try { rot = ply_file.request_properties_from_element("vertex", { "rot_0", "rot_1", "rot_2", "rot_3" }); }
-    catch (const std::exception & e) { std::cerr << "tinyply exception: " << e.what() << std::endl; }
-
-    ply_file.read(instream_binary);
-
-    if (xyz)     std::cout << "\tRead " << xyz->count     << " total xyz "     << std::endl;
-    if (f_dc)    std::cout << "\tRead " << f_dc->count    << " total f_dc "    << std::endl;
-    if (f_rest)  std::cout << "\tRead " << f_rest->count  << " total f_rest "  << std::endl;
-    if (opacity) std::cout << "\tRead " << opacity->count << " total opacity " << std::endl;
-    if (scales)  std::cout << "\tRead " << scales->count  << " total scales "  << std::endl;
-    if (rot)     std::cout << "\tRead " << rot->count     << " total rot "     << std::endl;
-
-    // Data to std::vector
-    const int num_points = xyz->count;
-
-    const std::size_t n_xyz_bytes = xyz->buffer.size_bytes();
-    std::vector<float> xyz_vector(xyz->count * 3);
-    std::memcpy(xyz_vector.data(), xyz->buffer.get(), n_xyz_bytes);
-
-    const std::size_t n_f_dc_bytes = f_dc->buffer.size_bytes();
-    std::vector<float> f_dc_vector(f_dc->count * 3);
-    std::memcpy(f_dc_vector.data(), f_dc->buffer.get(), n_f_dc_bytes);
-
-    const std::size_t n_f_rest_bytes = f_rest->buffer.size_bytes();
-    std::vector<float> f_rest_vector(f_rest->count * n_f_rest);
-    std::memcpy(f_rest_vector.data(), f_rest->buffer.get(), n_f_rest_bytes);
-
-    const std::size_t n_opacity_bytes = opacity->buffer.size_bytes();
-    std::vector<float> opacity_vector(opacity->count * 1);
-    std::memcpy(opacity_vector.data(), opacity->buffer.get(), n_opacity_bytes);
-
-    const std::size_t n_scales_bytes = scales->buffer.size_bytes();
-    std::vector<float> scales_vector(scales->count * 3);
-    std::memcpy(scales_vector.data(), scales->buffer.get(), n_scales_bytes);
-
-    const std::size_t n_rot_bytes = rot->buffer.size_bytes();
-    std::vector<float> rot_vector(rot->count * 4);
-    std::memcpy(rot_vector.data(), rot->buffer.get(), n_rot_bytes);
-
-    // std::vector to torch::Tensor
-    this->xyz_ = torch::from_blob(
-        xyz_vector.data(), {num_points, 3},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-
-    this->features_dc_ = torch::from_blob(
-        f_dc_vector.data(), {num_points, 3, 1},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).transpose(1, 2).contiguous();
-
-    this->features_rest_ = torch::from_blob(
-        f_rest_vector.data(), {num_points, 3, n_f_rest / 3},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).transpose(1, 2).contiguous();
-
-    this->opacity_ = torch::from_blob(
-        opacity_vector.data(), {num_points, 1},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-
-    this->scaling_ = torch::from_blob(
-        scales_vector.data(), {num_points, 3},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-
-    this->rotation_ = torch::from_blob(
-        rot_vector.data(), {num_points, 4},
-        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-
-    GAUSSIAN_MODEL_TENSORS_TO_VEC
-
-    this->active_sh_degree_ = this->max_sh_degree_;
-}
-
-
-void GaussianModel::savePly(std::filesystem::path result_path)
-{
-    // Prepare data to write
-    torch::Tensor xyz = this->xyz_.detach().cpu();
-    torch::Tensor normals = torch::zeros_like(xyz);
-    torch::Tensor f_dc = this->features_dc_.detach().transpose(1, 2).flatten(1).contiguous().cpu();
-    torch::Tensor f_rest = this->features_rest_.detach().transpose(1, 2).flatten(1).contiguous().cpu();
-    torch::Tensor opacities = this->opacity_.detach().cpu();
-    torch::Tensor scale = this->scaling_.detach().cpu();
-    torch::Tensor rotation = this->rotation_.detach().cpu();
-
-    std::filebuf fb_binary;
-    fb_binary.open(result_path, std::ios::out | std::ios::binary);
-    std::ostream outstream_binary(&fb_binary);
-    if (outstream_binary.fail()) throw std::runtime_error("failed to open " + result_path.string());
-
-    tinyply::PlyFile result_file;
-
-    // xyz
-    result_file.add_properties_to_element(
-        "vertex", {"x", "y", "z"},
-        tinyply::Type::FLOAT32, xyz.size(0),
-        reinterpret_cast<uint8_t*>(xyz.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // normals
-    result_file.add_properties_to_element(
-        "vertex", {"nx", "ny", "nz"},
-        tinyply::Type::FLOAT32, normals.size(0),
-        reinterpret_cast<uint8_t*>(normals.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // f_dc
-    std::size_t n_f_dc = this->features_dc_.size(1) * this->features_dc_.size(2);
-    std::vector<std::string> property_names_f_dc(n_f_dc);
-    for (int i = 0; i < n_f_dc; ++i)
-        property_names_f_dc[i] = "f_dc_" + std::to_string(i);
-
-    result_file.add_properties_to_element(
-        "vertex", property_names_f_dc,
-        tinyply::Type::FLOAT32, this->features_dc_.size(0),
-        reinterpret_cast<uint8_t*>(f_dc.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // f_rest
-    std::size_t n_f_rest = this->features_rest_.size(1) * this->features_rest_.size(2);
-    std::vector<std::string> property_names_f_rest(n_f_rest);
-    for (int i = 0; i < n_f_rest; ++i)
-        property_names_f_rest[i] = "f_rest_" + std::to_string(i);
-
-    result_file.add_properties_to_element(
-        "vertex", property_names_f_rest,
-        tinyply::Type::FLOAT32, this->features_rest_.size(0),
-        reinterpret_cast<uint8_t*>(f_rest.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // opacities
-    result_file.add_properties_to_element(
-        "vertex", {"opacity"},
-        tinyply::Type::FLOAT32, opacities.size(0),
-        reinterpret_cast<uint8_t*>(opacities.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // scale
-    std::size_t n_scale = scale.size(1);
-    std::vector<std::string> property_names_scale(n_scale);
-    for (int i = 0; i < n_scale; ++i)
-        property_names_scale[i] = "scale_" + std::to_string(i);
-
-    result_file.add_properties_to_element(
-        "vertex", property_names_scale,
-        tinyply::Type::FLOAT32, scale.size(0),
-        reinterpret_cast<uint8_t*>(scale.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // rotation
-    std::size_t n_rotation = rotation.size(1);
-    std::vector<std::string> property_names_rotation(n_rotation);
-    for (int i = 0; i < n_rotation; ++i)
-        property_names_rotation[i] = "rot_" + std::to_string(i);
-
-    result_file.add_properties_to_element(
-        "vertex", property_names_rotation,
-        tinyply::Type::FLOAT32, rotation.size(0),
-        reinterpret_cast<uint8_t*>(rotation.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // Write the file
-    result_file.write(outstream_binary, true);
-
-    fb_binary.close();
-}
-
-void GaussianModel::saveSparsePointsPly(std::filesystem::path result_path)
-{
-    // Prepare data to write
-    torch::Tensor xyz = this->sparse_points_xyz_.detach().cpu();
-    torch::Tensor normals = torch::zeros_like(xyz);
-    torch::Tensor color = (this->sparse_points_color_ * 255.0f).toType(torch::kUInt8).detach().cpu();
-
-    std::filebuf fb_binary;
-    fb_binary.open(result_path, std::ios::out | std::ios::binary);
-    std::ostream outstream_binary(&fb_binary);
-    if (outstream_binary.fail()) throw std::runtime_error("failed to open " + result_path.string());
-
-    tinyply::PlyFile result_file;
-
-    // xyz
-    result_file.add_properties_to_element(
-        "vertex", {"x", "y", "z"},
-        tinyply::Type::FLOAT32, xyz.size(0),
-        reinterpret_cast<uint8_t*>(xyz.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // normals
-    result_file.add_properties_to_element(
-        "vertex", {"nx", "ny", "nz"},
-        tinyply::Type::FLOAT32, normals.size(0),
-        reinterpret_cast<uint8_t*>(normals.data_ptr<float>()),
-        tinyply::Type::INVALID, 0);
-
-    // color
-    result_file.add_properties_to_element(
-        "vertex", {"red", "green", "blue"},
-        tinyply::Type::UINT8, color.size(0),
-        reinterpret_cast<uint8_t*>(color.data_ptr<uint8_t>()),
-        tinyply::Type::INVALID, 0);
-
-    // Write the file
-    result_file.write(outstream_binary, true);
-
-    fb_binary.close();
-}
 
 float GaussianModel::percentDense()
 {
@@ -1127,37 +762,4 @@ void GaussianModel::setPercentDense(const float percent_dense)
 {
     std::unique_lock<std::mutex> lock_model(model_mutex_settings_);
     percent_dense_ = percent_dense;
-}
-
-/**
- * @brief get_expon_lr_func
- * 
- * @details Modified from Plenoxels
- *  Continuous learning rate decay function. Adapted from JaxNeRF
- *  The returned rate is lr_init when step=0 and lr_final when step=max_steps, and
- *  is log-linearly interpolated elsewhere (equivalent to exponential decay).
- *  If lr_delay_steps>0 then the learning rate will be scaled by some smooth
- *  function of lr_delay_mult, such that the initial learning rate is
- *  lr_init*lr_delay_mult at the beginning of optimization but will be eased back
- *  to the normal learning rate when steps>lr_delay_steps.
- *  :param conf: config subtree 'lr' or similar
- *  :param max_steps: int, the number of steps during optimization.
- *  :return HoF which takes step as input
- * 
- * @param iteration 
- * @return float 
- */
-float GaussianModel::exponLrFunc(int step)
-{
-    if (step < 0 || (lr_init_ == 0.0f && lr_final_ == 0.0f))
-        return 0.0f;
-
-    float delay_rate;
-    if (lr_delay_steps_ > 0)
-        delay_rate = lr_delay_mult_ + (1.0f - lr_delay_mult_) * std::sin(M_PI_2f32 * std::clamp(static_cast<float>(step) / lr_delay_steps_, 0.0f, 1.0f));
-    else
-        delay_rate = 1.0f;
-    float t = std::clamp(static_cast<float>(step) / max_steps_, 0.0f, 1.0f);
-    float log_lerp = std::exp(std::log(lr_init_) * (1 - t) + std::log(lr_final_) * t);
-    return delay_rate * log_lerp;
 }
