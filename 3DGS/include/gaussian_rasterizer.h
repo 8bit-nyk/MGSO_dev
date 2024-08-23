@@ -66,6 +66,7 @@ public:
         torch::autograd::AutogradContext *ctx,
         torch::Tensor means3D,
         torch::Tensor means2D,
+        torch::Tensor means2D_densify,
         torch::Tensor sh,
         torch::Tensor colors_precomp,
         torch::Tensor opacities,
@@ -82,6 +83,7 @@ public:
 inline torch::autograd::tensor_list rasterizeGaussians(
     torch::Tensor& means3D,
     torch::Tensor& means2D,
+    torch::Tensor& means2D_densify,
     torch::Tensor& sh,
     torch::Tensor& colors_precomp,
     torch::Tensor& opacities,
@@ -93,6 +95,7 @@ inline torch::autograd::tensor_list rasterizeGaussians(
     return GaussianRasterizerFunction::apply(
         means3D,
         means2D,
+        means2D_densify,
         sh,
         colors_precomp,
         opacities,
@@ -116,6 +119,7 @@ public:
     std::tuple<torch::Tensor, torch::Tensor> forward(
         torch::Tensor means3D,
         torch::Tensor means2D,
+        torch::Tensor means2D_densify,
         torch::Tensor opacities,
         bool has_shs,
         bool has_colors_precomp,
@@ -124,6 +128,15 @@ public:
         bool has_cov3D_precomp,
         torch::Tensor shs,
         torch::Tensor colors_precomp,
+        torch::Tensor scales,
+        torch::Tensor rotations,
+        torch::Tensor cov3D_precomp);
+
+    torch::Tensor visible_filter(
+        torch::Tensor means3D,
+        bool has_scales,
+        bool has_rotations,
+        bool has_cov3D_precomp,
         torch::Tensor scales,
         torch::Tensor rotations,
         torch::Tensor cov3D_precomp);

@@ -498,8 +498,8 @@ void GaussianMapper::trainForOneIteration()
                 {visibility_filter},
                 torch::max(gaussians_->max_radii2D_.index({visibility_filter}),
                             radii.index({visibility_filter})));
-            // if (!isdoingGausPyramidTraining() || training_level < num_gaus_pyramid_sub_levels_)
-                gaussians_->addDensificationStats(viewspace_point_tensor, visibility_filter);
+                auto viewspace_point_tensor_densify = std::get<4>(render_pkg);               
+                gaussians_->addDensificationStats(viewspace_point_tensor_densify, visibility_filter);
 
             if ((getIteration() > opt_params_.densify_from_iter_) &&
                 (getIteration() % densifyInterval()== 0)) {
