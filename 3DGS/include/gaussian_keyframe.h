@@ -110,19 +110,19 @@ public:
     bool set_pose_ = false;
     bool set_projection_matrix_ = false;
 
+    // Transform of the keyframe
     Eigen::Quaterniond R_quaternion_;  ///< extrinsics
     Eigen::Vector3d t_;                ///< extrinsics
     Sophus::SE3d Tcw_;                 ///< extrinsics
 
-    torch::Tensor R_tensor_; ///< extrinsics
-    torch::Tensor t_tensor_; ///< extrinsics
-
     float zfar_ = 100.0f;
     float znear_ = 0.01f;
 
-    Eigen::Vector3f trans_ = {0.0f, 0.0f, 0.0f};
-    float scale_ = 1.0f;
+    // Translation and Scale of the Global Frame
+    Eigen::Vector3f g_trans_ = {0.0f, 0.0f, 0.0f};
+    float g_scale_ = 1.0f;
 
+    // Tensor forms of the camera transformations
     torch::Tensor world_view_transform_;    ///< transform tensors
     torch::Tensor projection_matrix_;       ///< transform tensors
     torch::Tensor full_proj_transform_;     ///< transform tensors

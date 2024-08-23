@@ -120,7 +120,7 @@ void GaussianKeyframe::computeTransformTensors()
 {
     if (this->set_pose_ && this->set_camera_) {
         this->world_view_transform_ = tensor_utils::EigenMatrix2TorchTensor(
-            this->getWorld2View2(this->trans_, this->scale_),
+            this->getWorld2View2(this->g_trans_, this->g_scale_),
             torch::kCUDA
         ).transpose(0, 1);
 
