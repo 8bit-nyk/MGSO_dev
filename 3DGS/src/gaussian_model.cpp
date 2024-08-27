@@ -162,8 +162,6 @@ void GaussianModel::createFromPcd(
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
 
-    // std::cout << "[Gaussian Model]Number of points at initialization : " << fused_point_cloud.size(0) << std::endl;
-
     torch::Tensor point_cloud_copy = fused_point_cloud.clone();
     torch::Tensor dist2 = torch::clamp_min(distCUDA2(point_cloud_copy), 0.0000001);
     torch::Tensor scales = torch::log(torch::sqrt(dist2));
@@ -205,7 +203,6 @@ void GaussianModel::createFromPcd(
 
 void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration)
 {
-// auto time1 = std::chrono::steady_clock::now();
     assert(points.size() == colors.size());
     assert(points.size() % 3 == 0);
     auto num_new_points = static_cast<int>(points.size() / 3);
@@ -215,11 +212,9 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     torch::Tensor new_point_cloud = torch::from_blob(
         points.data(), {num_new_points, 3},
         torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        // torch::zeros({num_new_points, 3}, xyz_.options());
     torch::Tensor new_colors = torch::from_blob(
         colors.data(), {num_new_points, 3},
         torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        // torch::zeros({num_new_points, 3}, xyz_.options());
 
     if (sparse_points_xyz_.size(0) == 0) {
         sparse_points_xyz_ = new_point_cloud;
@@ -243,9 +238,6 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
         {torch::indexing::Slice(),
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
-
-    // std::cout << "[Gaussian Model]Number of points increase : "
-    //           << num_new_points << std::endl;
 
     torch::Tensor dist2 = torch::clamp_min(
         distCUDA2(new_point_cloud.clone()), 0.0000001);
@@ -281,10 +273,6 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     auto new_scaling = scales;
     auto new_rotation = rots;
 
-// auto time2 = std::chrono::steady_clock::now();
-// auto time = std::chrono::duration_cast<std::chrono::milliseconds>(time2-time1).count();
-// std::cout << "increasePcd(umap) preparation time: " << time << " ms" <<std::endl;
-
     densificationPostfix(
         new_xyz,
         new_features_dc,
@@ -296,14 +284,10 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     );
 
     c10::cuda::CUDACachingAllocator::emptyCache();
-// auto time3 = std::chrono::steady_clock::now();
-// time = std::chrono::duration_cast<std::chrono::milliseconds>(time3-time2).count();
-// std::cout << "increasePcd(umap) postfix time: " << time << " ms" <<std::endl;
 }
 
 void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration)
 {
-// auto time1 = std::chrono::steady_clock::now();
     auto num_new_points = new_point_cloud.size(0);
     if (num_new_points == 0)
         return;
@@ -331,9 +315,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
 
-    // std::cout << "[Gaussian Model]Number of points increase : "
-    //           << num_new_points << std::endl;
-
     torch::Tensor dist2 = torch::clamp_min(
         distCUDA2(new_point_cloud.clone()), 0.0000001);
     torch::Tensor scales = torch::log(torch::sqrt(dist2));
@@ -368,10 +349,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
     auto new_scaling = scales;
     auto new_rotation = rots;
 
-// auto time2 = std::chrono::steady_clock::now();
-// auto time = std::chrono::duration_cast<std::chrono::milliseconds>(time2-time1).count();
-// std::cout << "increasePcd(tensor) preparation time: " << time << " ms" <<std::endl;
-
     densificationPostfix(
         new_xyz,
         new_features_dc,
@@ -383,10 +360,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
     );
 
     c10::cuda::CUDACachingAllocator::emptyCache();
-
-// auto time3 = std::chrono::steady_clock::now();
-// time = std::chrono::duration_cast<std::chrono::milliseconds>(time3-time2).count();
-// std::cout << "increasePcd(tensor) postfix time: " << time << " ms" <<std::endl;
 }
 
 

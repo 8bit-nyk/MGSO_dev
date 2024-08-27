@@ -20,7 +20,6 @@
 
 
 // ----- GaussianRasterizerFunction -----
-
 /**
  * @brief Calls the C++/CUDA rasterizer
  *
