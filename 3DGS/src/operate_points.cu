@@ -16,6 +16,8 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+
 #include "3DGS/include/operate_points.h"
 #include <iostream>
 #include <fstream>
@@ -34,6 +36,8 @@
 namespace cg = cooperative_groups;
 
 #include "../cuda_rasterizer/operate_points.h"
+
+
 
 __global__ void transform_points(
     int P,
