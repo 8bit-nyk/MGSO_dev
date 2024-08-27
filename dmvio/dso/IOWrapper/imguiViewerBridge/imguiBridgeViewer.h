@@ -47,6 +47,12 @@ class FrameShell;
 namespace IOWrap
 {
 
+/**
+ * @brief Publishes basic information to the 3DGS imgui viewer.
+ * 
+ * Most of the gui handling is done by the 3DGS imgui viewer itself.
+ * 
+ */
 class ImguiBrigeViewer : public Output3DWrapper
 {
 public:
@@ -129,11 +135,5 @@ public:
             haveLiveImage = false;
         }
 };
-
-
-
 }
-
-
-
 }

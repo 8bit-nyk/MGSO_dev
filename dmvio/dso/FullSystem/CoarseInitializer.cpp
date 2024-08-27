@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -626,8 +628,6 @@ Vec3f CoarseInitializer::calcResAndGS(
 	EAlpha.finish();
 	float alphaEnergy = alphaW*(EAlpha.A + refToNew.translation().squaredNorm() * npts);
 
-	//printf("AE = %f * %f + %f\n", alphaW, EAlpha.A, refToNew.translation().squaredNorm() * npts);
-
 
 	// compute alpha opt
 	float alphaOpt;
@@ -736,12 +736,9 @@ Vec3f CoarseInitializer::calcEC(int lvl)
 		float rOld = (point->idepth-point->iR);
 		float rNew = (point->idepth_new-point->iR);
 		E.updateNoWeight(Vec2f(rOld*rOld,rNew*rNew));
-
-		//printf("%f %f %f!\n", point->idepth, point->idepth_new, point->iR);
 	}
 	E.finish();
 
-	//printf("ER: %f %f %f!\n", couplingWeight*E.A1m[0], couplingWeight*E.A1m[1], (float)E.num.numIn1m);
 	return Vec3f(couplingWeight*E.A1m[0], couplingWeight*E.A1m[1], E.num);
 }
 
@@ -1261,7 +1258,6 @@ void CoarseInitializer::makeNN()
 			}
 		}
 	}
-	// done.
 
 	// Cleanup
 	for(unsigned int i=0;i<globalSettings.pyrLevelsUsed;i++)

@@ -110,6 +110,7 @@ CoarseTracker::CoarseTracker(Global_Calib& globalCalib_, std::shared_ptr<dmvio::
 	}
 
 	unsigned int wh = wG0*hG0;
+
 	// Warped buffers
 	buf_warped_idepth = allocAligned<4,float>(wh, ptrToDelete);
 	buf_warped_u = allocAligned<4,float>(wh, ptrToDelete);
@@ -308,7 +309,6 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 	// Sets the semi-dense depth and pixel map for the reference frame
 	// normalize idepths and weights
 	// Also record the coarse map in the frame
-
 	FrameHessian* trackRef = frameHessians.back();
 	trackRef->resetCoarse();
 
@@ -1044,7 +1044,6 @@ void CoarseTracker::debugPlotIDepthMap(float* minID_pt, float* maxID_pt, std::ve
 				{
 					float id = ((sid / nid)-minID) / ((maxID-minID));
 					mf.setPixelCirc(x,y,makeJet3B(id));
-					//mf.at(idx) = makeJet3B(id);
 				}
 			}
 
@@ -1061,6 +1060,11 @@ void CoarseTracker::debugPlotIDepthMap(float* minID_pt, float* maxID_pt, std::ve
 	}
 }
 
+/**
+ * @brief Creates the depth map for the GUI
+ * 
+ * @param wraps 
+ */
 void CoarseTracker::debugPlotIDepthMapFloat(std::vector<IOWrap::Output3DWrapper*> &wraps)
 {
 	dmvio::TimeMeasurement timeMeasurement("debugPlotIDepthMapFloat");
