@@ -1,19 +1,21 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
 
 
@@ -30,7 +32,6 @@
 #include "types.h"
 #include "camera.h"
 #include "point3d.h"
-#include "point2d.h"
 #include "gaussian_parameters.h"
 #include "gaussian_model.h"
 #include "gaussian_keyframe.h"

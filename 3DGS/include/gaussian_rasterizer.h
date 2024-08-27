@@ -13,9 +13,9 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #pragma once
-
-
 
 #include <tuple>
 

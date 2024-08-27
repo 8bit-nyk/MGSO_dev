@@ -13,10 +13,14 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #pragma once
 
 #include <string>
 #include <filesystem>
+
+
 
 class GaussianModelParams
 {
@@ -43,6 +47,7 @@ public:
     bool eval_;
 };
 
+
 class GaussianPipelineParams
 {
 public:
@@ -54,6 +59,7 @@ public:
     bool convert_SHs_;
     bool compute_cov3D_;
 };
+
 
 class GaussianOptimizationParams
 {

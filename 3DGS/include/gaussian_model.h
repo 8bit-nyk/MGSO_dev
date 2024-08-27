@@ -127,8 +127,6 @@ public:
         torch::Tensor& viewspace_point_tensor,
         torch::Tensor& update_filter);
 
-// void increasePointsIterationsOfExistence(const int i = 1);
-
     void loadPly(std::filesystem::path ply_path);
     void savePly(std::filesystem::path result_path);
     void saveSparsePointsPly(std::filesystem::path result_path);

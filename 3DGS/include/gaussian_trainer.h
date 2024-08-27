@@ -13,6 +13,8 @@
  * as part of Photo-SLAM.
  */
 
+
+
 #pragma once
 
 #include <torch/torch.h>
@@ -35,6 +37,7 @@
 #include "gaussian_renderer.h"
 
 
+
 class GaussianTrainer
 {
 public:
@@ -52,5 +55,4 @@ public:
         GaussianScene& scene,
         GaussianPipelineParams& pipe,
         torch::Tensor& background);
-
 };

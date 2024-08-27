@@ -1,20 +1,24 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
+
+
 
 #pragma once
 
@@ -28,6 +32,8 @@
 #include "types.h"
 #include "tensor_utils.h"
 
+
+
 class Camera
 {
 public:
@@ -38,20 +44,17 @@ public:
         std::size_t width,
         std::size_t height,
         std::vector<double> params,
-        int model_id = 0,
-        bool prior_focal_length = true)
+        int model_id = 0)
         : camera_id_(camera_id),
           width_(width),
           height_(height),
           params_(params),
-          model_id_(model_id),
-          prior_focal_length_(prior_focal_length)
+          model_id_(model_id)
     {}
 
     enum CameraModelType{
         INVALID = 0,
-        PINHOLE = 1,
-        FISHEYE = 2};
+        PINHOLE = 1};
 
 public:
     inline void setModelId(const CameraModelType model_id)
@@ -68,6 +71,7 @@ public:
         }
     }
 
+    // Set up undistort maps
     inline void initUndistortRectifyMapAndMask(
         cv::InputArray old_camera_matrix,
         const cv::Size old_size,
@@ -88,6 +92,7 @@ public:
         cv::Mat white(old_size, CV_32FC3, cv::Vec3f(1.0f, 1.0f, 1.0f));
         undistortImage(white, undistort_mask);
 
+        // Create Gaussian pyramid of undistort maps
         if (do_gaus_pyramid_training) {
             assert(!gaus_pyramid_height_.empty() && !gaus_pyramid_width_.empty());
             cv::cuda::GpuMat undistort_mask_gpu;
@@ -122,13 +127,12 @@ public:
     std::size_t width_ = 0UL;
     std::size_t height_ = 0UL;
 
+    // Gaussian pyramid parameters
     int num_gaus_pyramid_sub_levels_ = 0;
     std::vector<std::size_t> gaus_pyramid_width_;
     std::vector<std::size_t> gaus_pyramid_height_;
 
     std::vector<double> params_;
-
-    bool prior_focal_length_ = false;
 
     cv::Mat dist_coeff_ = (cv::Mat_<float>(1, 4) << 0.0f, 0.0f, 0.0f, 0.0f);
     cv::Mat undistort_map1, undistort_map2;

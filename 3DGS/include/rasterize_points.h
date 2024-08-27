@@ -9,11 +9,15 @@
  * For inquiries contact  george.drettakis@inria.fr
  */
 
+
+
 #pragma once
 #include <torch/torch.h>
 #include <cstdio>
 #include <tuple>
 #include <string>
+
+
 	
 std::tuple<int, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
 RasterizeGaussiansCUDA(
