@@ -235,6 +235,7 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	setClasses();
 
 	shutDown = false;
+	reset3DGS = false;
 
 	// MAPPING THREAD IS STARTED HERE
 	mappingThread = boost::thread(&FullSystem::mappingLoop, this);
@@ -276,6 +277,8 @@ void FullSystem::fullReset()
 	CalibHessian::instanceCounter=0;
 	ImmaturePoint::avg_idepth=0.0f;
 	ImmaturePoint::num_idepth=0;
+
+	reset3DGS = true;
 }
 
 /**

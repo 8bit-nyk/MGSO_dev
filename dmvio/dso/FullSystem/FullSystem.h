@@ -328,6 +328,10 @@ private:
 	// ================== changed by mapper-thread. protected by mapMutex ===============
 public:
 	boost::mutex mapMutex;
+
+	bool get_3DGSReset(){return reset3DGS;}
+	void set_3DGSResetFalse(){reset3DGS = false;}
+
 private:
 	std::vector<FrameShell*> allKeyFramesHistory;
 	std::unordered_map<unsigned long, PC_output> allMargPointsHistory;
@@ -390,6 +394,7 @@ private:
 	bool secondKeyframeDone;
 
 	bool shutDown;
+	bool reset3DGS;
 };
 }
 
