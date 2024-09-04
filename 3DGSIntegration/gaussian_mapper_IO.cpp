@@ -137,7 +137,6 @@ void GaussianMapper::renderAndRecordKeyframe(
     auto gt_image = pkf->original_image_;
 
     dssim = loss_utils::ssim(masked_image, gt_image, device_type_).item().toFloat();
-    psnr = loss_utils::psnr(masked_image, gt_image).item().toFloat();
     psnr_gs = loss_utils::psnr_gaussian_splatting(masked_image, gt_image).item().toFloat();
 
     recordKeyframeRendered(masked_image, gt_image, pkf->fid_, result_img_dir, result_gt_dir, result_loss_dir, name_suffix);    
@@ -171,13 +170,9 @@ void GaussianMapper::renderAndRecordAllKeyframes(
     std::ofstream out_dssim(dssim_path);
     out_dssim << "##[Gaussian Mapper]keyframe id, dssim" << std::endl;
 
-    std::filesystem::path psnr_path = result_dir / "psnr.txt";
-    std::ofstream out_psnr(psnr_path);
-    out_psnr << "##[Gaussian Mapper]keyframe id, psnr" << std::endl;
-
-    std::filesystem::path psnr_gs_path = result_dir / "psnr_gaussian_splatting.txt";
+    std::filesystem::path psnr_gs_path = result_dir / "psnr.txt";
     std::ofstream out_psnr_gs(psnr_gs_path);
-    out_psnr_gs << "##[Gaussian Mapper]keyframe id, psnr_gaussian_splatting" << std::endl;
+    out_psnr_gs << "##[Gaussian Mapper]keyframe id, psnr" << std::endl;
 
     std::size_t nkfs = scene_->keyframes().size();
     auto kfit = scene_->keyframes().begin();
@@ -188,7 +183,6 @@ void GaussianMapper::renderAndRecordAllKeyframes(
         out_time << (*kfit).first << " " << std::fixed << std::setprecision(8) << render_time << std::endl;
 
         out_dssim   << (*kfit).first << " " << std::fixed << std::setprecision(10) << dssim   << std::endl;
-        out_psnr    << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr    << std::endl;
         out_psnr_gs << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr_gs << std::endl;
 
         ++kfit;

@@ -522,24 +522,17 @@ struct Point
 			pointInstantCounter--;
 		}
 
-		inline Eigen::Vector3f getColourRGB()
+		// Note that this function returns values in the float (0->1) range
+		inline Eigen::Vector3f getColourRGBfloat()
 		{
 			Eigen::Vector3f outColour = Eigen::Vector3f::Zero();
-			if(colourValid){
-				float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
-				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-					tmpR = (colour3[i][0]+i*tmpR)/(i+1);
-					tmpG = (colour3[i][1]+i*tmpG)/(i+1);
-					tmpB = (colour3[i][2]+i*tmpB)/(i+1);
-				}
-				outColour[0] = tmpR; outColour[1] = tmpG; outColour[2] = tmpB;
-			} else{
-				float tmpI = 0.0f;
-				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-					tmpI = (color[i]+i*tmpI)/(i+1);
-				}
-				outColour[0] = tmpI; outColour[1] = tmpI; outColour[2] = tmpI;
+			float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+			for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+				tmpR = (colour3[i][0]+i*tmpR)/(i+1);
+				tmpG = (colour3[i][1]+i*tmpG)/(i+1);
+				tmpB = (colour3[i][2]+i*tmpB)/(i+1);
 			}
+			outColour[0] = tmpR; outColour[1] = tmpG; outColour[2] = tmpB;
 
 			return outColour;
 		}

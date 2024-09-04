@@ -131,7 +131,7 @@ namespace GS
             std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]));
             std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]));
 
-            Eigen::Vector3f color = p->getColourRGB();
+            Eigen::Vector3f color = p->getColourRGBfloat();
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[0]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[1]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[2]);

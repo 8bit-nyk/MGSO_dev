@@ -475,8 +475,8 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
 		// Convert from CV frame to graphics frame
 		Sophus::SO3d camToColMap = camToFirst.so3();
 		Eigen::Matrix<double, 3, 3> R_cv = camToColMap.matrix().transpose();
-		R_cv = R_cv*Eigen::DiagonalMatrix<double, 3>(1, -1, -1);
-		Eigen::Matrix<double, 3, 1> T_o(camToFirst.translation().x(), -camToFirst.translation().y(), -camToFirst.translation().z());
+		R_cv = R_cv*Eigen::DiagonalMatrix<double, 3>(1, 1, 1);
+		Eigen::Matrix<double, 3, 1> T_o(camToFirst.translation().x(), camToFirst.translation().y(), camToFirst.translation().z());
 
 		// T_w = -R_c^t * T_c
 		Sophus::SO3d camToColMap_final = Sophus::SO3d(R_cv);
@@ -586,7 +586,7 @@ void FullSystem::printPCCol(std::string file)
 
 		PC_output tmp_PC = *itr2;
 
-		myfile << itr_max << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		myfile << itr_max << " " << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << 
 		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
 	} 
 

@@ -79,9 +79,10 @@ globalSettings(globalSettings_), Point()
 
 	if(rawPoint->colourValid){
 		colourValid = true;
-		for(int i = 0; i < PATTERNNUM; i++){
-			colour3[i] = rawPoint->colour3[i];
-		}
+	}
+
+	for(int i = 0; i < PATTERNNUM; i++){
+		colour3[i] = rawPoint->colour3[i];
 	}
 
 	efPoint=0;

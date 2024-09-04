@@ -36,16 +36,11 @@ inline torch::Tensor l1_loss(const torch::Tensor &network_output, const torch::T
     return torch::abs(network_output - gt).mean();
 }
 
-inline torch::Tensor psnr(const torch::Tensor &img1, const torch::Tensor &img2)
-{
-    auto mse = torch::pow(img1 - img2, 2).mean();
-    return 10.0f * torch::log10(1.0f / mse);
-}
-
 inline torch::Tensor psnr_gaussian_splatting(const torch::Tensor &img1, const torch::Tensor &img2)
 {
-    auto mse = torch::pow(img1 - img2, 2).view({img1.size(0) , -1}).mean(1, /*keepdim=*/true);
-    return 20.0f * torch::log10(1.0f / torch::sqrt(mse)).mean();
+    torch::Tensor squared_diff = (img1 - img2).pow(2);
+    torch::Tensor mse_val = squared_diff.view({img1.size(0), -1}).mean(1, true);
+    return (20.f * torch::log10(1.0 / mse_val.sqrt())).mean();
 }
 
 inline torch::Tensor gaussian(

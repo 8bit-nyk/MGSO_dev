@@ -184,11 +184,12 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		
 			if(rawpoint->colourValid){
 				colourValid = true;
-				for(int i = 0; i < PATTERNNUM; i++){
-						colour3[i] = rawpoint->colour3[i];
-				}
 			}else{
 				colourValid = false;
+			}
+			
+			for(int i = 0; i < PATTERNNUM; i++){
+				colour3[i] = rawpoint->colour3[i];
 			}
 		}
 

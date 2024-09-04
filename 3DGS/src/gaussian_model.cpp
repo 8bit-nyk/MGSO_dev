@@ -368,32 +368,27 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
     setPercentDense(training_args.percent_dense_);
     this->xyz_gradient_accum_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
     this->denom_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
-    this->xyz_scheduler_args_ = GEN_UTIL::Expon_lr_func(training_args.position_lr_init_ * this->spatial_lr_scale_,
-                                              training_args.position_lr_final_ * this->spatial_lr_scale_,
-                                              training_args.position_lr_delay_mult_,
-                                              training_args.position_lr_max_steps_);
 
     torch::optim::AdamOptions adam_options;
-    adam_options.set_lr(0.0);
-    adam_options.eps() = 1e-15;
+    adam_options.set_lr(0.0); adam_options.eps() = 1e-15;
 
     this->optimizer_.reset(new torch::optim::Adam(Tensor_vec_xyz_, adam_options));
     optimizer_->param_groups()[0].options().set_lr(training_args.position_lr_init_ * this->spatial_lr_scale_);
-
     optimizer_->add_param_group(Tensor_vec_feature_dc_);
     optimizer_->param_groups()[1].options().set_lr(training_args.feature_lr_);
-
     optimizer_->add_param_group(Tensor_vec_feature_rest_);
     optimizer_->param_groups()[2].options().set_lr(training_args.feature_lr_ / 20.0);
-
     optimizer_->add_param_group(Tensor_vec_opacity_);
     optimizer_->param_groups()[3].options().set_lr(training_args.opacity_lr_);
-
     optimizer_->add_param_group(Tensor_vec_scaling_);
     optimizer_->param_groups()[4].options().set_lr(training_args.scaling_lr_);
-
     optimizer_->add_param_group(Tensor_vec_rotation_);
     optimizer_->param_groups()[5].options().set_lr(training_args.rotation_lr_);
+
+    this->xyz_scheduler_args_ = GEN_UTIL::Expon_lr_func(training_args.position_lr_init_ * this->spatial_lr_scale_,
+                                                        training_args.position_lr_final_ * this->spatial_lr_scale_,
+                                                        training_args.position_lr_delay_mult_,
+                                                        training_args.position_lr_max_steps_);
 }
 
 
@@ -408,7 +403,7 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
 float GaussianModel::updateLearningRate(int step)
 {
     float lr = xyz_scheduler_args_(step);
-    optimizer_->param_groups()[0].options().set_lr(lr); // Tensor_vec_xyz_
+    optimizer_->param_groups()[0].options().set_lr(lr);
     return lr;
 }
 
@@ -445,7 +440,9 @@ void GaussianModel::resetOpacity()
         torch::min(
             this->getOpacityActivation(),
             torch::ones_like(this->getOpacityActivation() * 0.01)));
+   
     torch::Tensor optimizable_tensors = this->replaceTensorToOptimizer(opacities_new, 3); // "opacity"
+    
     this->opacity_ = optimizable_tensors;
     this->Tensor_vec_opacity_ = {this->opacity_};
 }
@@ -461,7 +458,6 @@ torch::Tensor GaussianModel::replaceTensorToOptimizer(torch::Tensor& tensor, int
     new_state->step(stored_state.step());
     new_state->exp_avg(torch::zeros_like(tensor));
     new_state->exp_avg_sq(torch::zeros_like(tensor));
-    // new_state->max_exp_avg_sq(stored_state.max_exp_avg_sq().clone()); // needed only when options.amsgrad(true), which is false by default
 
     state.erase(key);
     param = tensor.requires_grad_();

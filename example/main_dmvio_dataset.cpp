@@ -63,7 +63,7 @@
 
 #include <cxxopts.hpp>
 
-// #define COLMAP
+#define COLMAP
 
 
 

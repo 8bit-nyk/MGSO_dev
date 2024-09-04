@@ -152,6 +152,7 @@ public:
     torch::Tensor denom_;
     torch::Tensor exist_since_iter_;
 
+    // Varaibles for the optimizer
     std::vector<torch::Tensor> Tensor_vec_xyz_,
                                Tensor_vec_feature_dc_,
                                Tensor_vec_feature_rest_,
