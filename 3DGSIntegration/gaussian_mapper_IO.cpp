@@ -174,10 +174,25 @@ void GaussianMapper::renderAndRecordAllKeyframes(
     std::ofstream out_psnr_gs(psnr_gs_path);
     out_psnr_gs << "##[Gaussian Mapper]keyframe id, psnr" << std::endl;
 
-    std::size_t nkfs = scene_->keyframes().size();
-    auto kfit = scene_->keyframes().begin();
     float dssim, psnr, psnr_gs;
     double render_time;
+
+    std::size_t nkfs = scene_->keyframes_deleted_.size();
+    auto kfit = scene_->keyframes_deleted_.begin();
+
+    for (std::size_t i = 0; i < nkfs; ++i) {
+        renderAndRecordKeyframe((*kfit).second, dssim, psnr, psnr_gs, render_time, image_dir, image_gt_dir, image_loss_dir);
+        out_time << (*kfit).first << " " << std::fixed << std::setprecision(8) << render_time << std::endl;
+
+        out_dssim   << (*kfit).first << " " << std::fixed << std::setprecision(10) << dssim   << std::endl;
+        out_psnr_gs << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr_gs << std::endl;
+
+        ++kfit;
+    }
+
+    nkfs = scene_->keyframes().size();
+    kfit = scene_->keyframes().begin();
+
     for (std::size_t i = 0; i < nkfs; ++i) {
         renderAndRecordKeyframe((*kfit).second, dssim, psnr, psnr_gs, render_time, image_dir, image_gt_dir, image_loss_dir);
         out_time << (*kfit).first << " " << std::fixed << std::setprecision(8) << render_time << std::endl;
@@ -301,6 +316,12 @@ void GaussianMapper::writeKeyframeUsedTimes(std::filesystem::path result_dir, st
             out_stream << used_times_it.first << " "
                     << used_times_it.second << " "
                     << scene_->keyframes().at(used_times_it.first)->remaining_times_of_use_
+                    << "\n";
+        }
+        if (scene_->keyframes_deleted_.count(used_times_it.first)>0){
+            out_stream << used_times_it.first << " "
+                    << used_times_it.second << " "
+                    << scene_->keyframes_deleted_.at(used_times_it.first)->remaining_times_of_use_
                     << "\n";
         }
     }

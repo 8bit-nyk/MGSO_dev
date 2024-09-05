@@ -575,7 +575,7 @@ void FullSystem::printPCCol(std::string file)
 
 		if(itr->first>itr_max)itr_max=itr->first;
 
-		myfile << itr->first << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		myfile << itr->first << " " << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << 
 		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
 	} 
 

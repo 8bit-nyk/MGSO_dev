@@ -596,6 +596,7 @@ void GaussianMapper::cullKeyframes()
     }
 
     for (auto& kfid : kfids_to_erase) {
+        scene_->keyframes_deleted_.emplace(kfid, scene_->keyframes_[kfid]);
         scene_->keyframes().erase(kfid);
     }
 }

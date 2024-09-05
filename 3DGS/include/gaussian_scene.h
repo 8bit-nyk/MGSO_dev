@@ -69,6 +69,7 @@ public:
 
     std::map<camera_id_t, Camera> cameras_;
     std::map<std::size_t, std::shared_ptr<GaussianKeyframe>> keyframes_;
+    std::map<std::size_t, std::shared_ptr<GaussianKeyframe>> keyframes_deleted_;
     std::map<point3D_id_t, Point3D> cached_point_cloud_;
 
 protected:
