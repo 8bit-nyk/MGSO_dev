@@ -52,7 +52,6 @@ GaussianMapper::GaussianMapper(
         iteration_(0),
         ema_loss_for_log_(0.0f),
         SLAM_ended_(false),
-        loop_closure_iteration_(false),
         min_num_initial_map_kfs_(15UL),
         large_rot_th_(1e-1f),
         large_trans_th_(1e-2f),
@@ -539,16 +538,11 @@ void GaussianMapper::trainForOneIteration()
                 pipe_params_,
                 background_
             );
-        if ((all_keyframes_record_interval_ && getIteration() % all_keyframes_record_interval_ == 0)
-            // || loop_closure_iteration_
-            )
+        if ((all_keyframes_record_interval_ && getIteration() % all_keyframes_record_interval_ == 0))
         {
             renderAndRecordAllKeyframes();
             savePly(result_dir_ / std::to_string(getIteration()) / "ply");
         }
-
-        if (loop_closure_iteration_)
-            loop_closure_iteration_ = false;
 
         // Optimizer step
         if (getIteration() < opt_params_.iterations_) {

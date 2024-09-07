@@ -270,7 +270,6 @@ protected:
     int iteration_;
     float ema_loss_for_log_;
     bool SLAM_ended_;
-    bool loop_closure_iteration_;
     bool keep_training_ = false;
     int default_sh_ = 0;
 
