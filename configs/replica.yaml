@@ -1,8 +1,8 @@
 parent: /noimu.yaml
 
-setting_minTraceQualityDense: 12
+setting_minTraceQualityDense: 10
 setting_minTraceQualityStatic: 1
-setting_MinActDistDense: 2
-setting_MinActDistStatic: 10
+setting_MinActDistDense: 1
+setting_MinActDistStatic: 8
 setting_minGradHistCutDense: 0.9
 setting_minGradHistAddDense: 0.0125

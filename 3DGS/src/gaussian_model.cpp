@@ -695,9 +695,9 @@ void GaussianModel::densifyAndPrune(
 
     torch::Tensor prune_mask = (this->getOpacityActivation() < min_opacity).squeeze();
     if (max_screen_size) {
-        auto big_points_vs = this->max_radii2D_ > max_screen_size;
-        auto big_points_ws = std::get<0>(this->getScalingActivation().max(/*dim=*/1)) > 0.1f * extent;
-        prune_mask = torch::logical_or(torch::logical_or(prune_mask, big_points_vs), big_points_ws);
+       auto big_points_vs = this->max_radii2D_ > max_screen_size;
+       auto big_points_ws = std::get<0>(this->getScalingActivation().max(/*dim=*/1)) > 0.1f * extent;
+       prune_mask = torch::logical_or(torch::logical_or(prune_mask, big_points_vs), big_points_ws);
     }
     this->prunePoints(prune_mask);
 

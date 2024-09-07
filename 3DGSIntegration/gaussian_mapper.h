@@ -262,6 +262,8 @@ protected:
     std::vector<std::size_t> kfid_shuffle_;
     std::size_t kfid_shuffle_idx_ = 0;
     std::map<std::size_t, int> kfs_used_times_;
+    bool record_;
+    bool savePLY_;
 
     // Status
     bool initial_mapped_;
@@ -294,6 +296,10 @@ protected:
     int local_BA_increased_times_of_use_;
 
     bool cull_keyframes_;
+    int cull_iterations_;
+    int max_keyframes_;
+    int add_keyframes_;
+    int long_term_keyframes_iteration_;
     int stable_num_iter_existence_;
 
     bool do_gaus_pyramid_training_;

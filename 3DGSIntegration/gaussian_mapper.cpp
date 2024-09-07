@@ -55,7 +55,8 @@ GaussianMapper::GaussianMapper(
         min_num_initial_map_kfs_(15UL),
         large_rot_th_(1e-1f),
         large_trans_th_(1e-2f),
-        training_report_interval_(0)
+        training_report_interval_(0),
+        add_keyframes_(0)
 {
     // =========================== Set up paths and configs =========================
     // Random seed
@@ -347,13 +348,17 @@ void GaussianMapper::run()
     printf("Starting incremental mapping!\n");
     // Second loop: Incremental gaussian mapping
     int SLAM_stop_iter = 0;
+    int loops = 0;
     while (!isStopped()) {
         // Check conditions for incremental mapping
         if (hasMetIncrementalMappingConditions()) {
             // combineMappingOperations() gets the queued mapping operations from the SLAM system
             combineMappingOperations();
-            if (cull_keyframes_)
+            if (cull_keyframes_ && (loops%cull_iterations_==0))
                 cullKeyframes();
+            if (loops%long_term_keyframes_iteration_== 0)
+                add_keyframes_ ++;
+            loops++;
         }
 
         // Invoke training
@@ -377,10 +382,16 @@ void GaussianMapper::run()
         n_delay_iters = densify_interval * 0.8;
     }
 
+    c10::cuda::CUDACachingAllocator::emptyCache();
+
     // Save and clear
-    renderAndRecordAllKeyframes("_shutdown");
-    savePly(result_dir_ / (std::to_string(getIteration()) + "_shutdown") / "ply");
-    writeKeyframeUsedTimes(result_dir_ / "used_times", "final");
+    if (record_){
+        renderAndRecordAllKeyframes("_shutdown");
+        writeKeyframeUsedTimes(result_dir_ / "used_times", "final");
+    }
+    if (savePLY_){
+        savePly(result_dir_ / (std::to_string(getIteration()) + "_shutdown") / "ply");
+    }
 
     signalStop();
 }
@@ -578,20 +589,34 @@ void GaussianMapper::cullKeyframes()
 {
     std::unordered_set<unsigned long> kfids =
         pSLAM_->GetCurrentKeyFrameIds();
-    std::vector<unsigned long> kfids_to_erase;
     std::size_t nkfs = scene_->keyframes().size();
-    kfids_to_erase.reserve(nkfs);
 
-    for (auto& kfit : scene_->keyframes()) {
-        unsigned long kfid = kfit.first;
-        if (kfids.find(kfid) == kfids.end()) {
-            kfids_to_erase.emplace_back(kfid);
+    if (nkfs > (max_keyframes_ + add_keyframes_)){
+        int num_to_delete = nkfs-(max_keyframes_+add_keyframes_);
+
+        int to_delete = 0;
+        int max_rand_runs = 64;
+
+        while(to_delete<num_to_delete){
+            if (max_rand_runs<=0) break;
+
+            auto it = scene_->keyframes().begin();
+            std::advance(it, rand() % nkfs);
+            unsigned long kfid = it->first;
+
+            if (kfids.find(kfid) != kfids.end()) {
+                max_rand_runs--;
+                continue;
+            }
+            if (kfid%long_term_keyframes_iteration_ == 0){
+                max_rand_runs--;
+                continue;
+            }
+
+            to_delete++;
+            scene_->keyframes_deleted_.emplace(kfid, scene_->keyframes_[kfid]);
+            scene_->keyframes().erase(kfid);
         }
-    }
-
-    for (auto& kfid : kfids_to_erase) {
-        scene_->keyframes_deleted_.emplace(kfid, scene_->keyframes_[kfid]);
-        scene_->keyframes().erase(kfid);
     }
 }
 

@@ -35,6 +35,10 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
     std::cout << "[Gaussian Mapper]Reading parameters from " << cfg_path << std::endl;
     std::unique_lock<std::mutex> lock(mutex_settings_);
 
+    record_ = 
+        (settings_file["Record.record"].operator int()) != 0;
+    savePLY_ = 
+        (settings_file["Record.savePLY"].operator int()) != 0;
     // Model parameters
     model_params_.sh_degree_ =
         settings_file["Model.sh_degree"].operator int();
@@ -67,6 +71,12 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
         
     cull_keyframes_ =
         (settings_file["Mapper.cull_keyframes"].operator int()) != 0;
+    cull_iterations_ = 
+        settings_file["Mapper.cull_iterations"].operator int();
+    max_keyframes_ = 
+        settings_file["Mapper.max_keyframes"].operator int();
+    long_term_keyframes_iteration_ = 
+        settings_file["Mapper.long_term_keyframes_iteration"].operator int();
     large_rot_th_ =
         settings_file["Mapper.large_rotation_threshold"].operator float();
     large_trans_th_ =
