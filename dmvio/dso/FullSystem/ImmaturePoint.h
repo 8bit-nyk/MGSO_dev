@@ -174,6 +174,7 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 
 			u = rawpoint->u;
 			v = rawpoint->v;
+			hostFrameID = rawpoint->hostFrameID;
 
 			host = rawpoint->host;
 

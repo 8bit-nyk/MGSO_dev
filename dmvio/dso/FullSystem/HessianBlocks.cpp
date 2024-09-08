@@ -61,6 +61,8 @@ globalSettings(globalSettings_), Point()
 	// Set static values & initialization.
 	u = rawPoint->u;
 	v = rawPoint->v;
+	hostFrameID = rawPoint->hostFrameID;
+	
 	assert(std::isfinite(rawPoint->idepth_max));
 	// idepth_init = rawPoint->idepth_GT;
 

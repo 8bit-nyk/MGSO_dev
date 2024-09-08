@@ -94,6 +94,7 @@ struct VariableParameters
     float rotation_lr;
     float percent_dense;
     float lambda_dssim;
+    float lambda_isoreg;
     int opacity_reset_interval;
     float densify_grad_th;
     int densify_interval;
@@ -141,6 +142,8 @@ public:
     float rotationLearningRate();
     float percentDense();
     float lambdaDssim();
+    float lambdaIsoReg();
+    float visibilityThreshold();
     int opacityResetInterval();
     float densifyGradThreshold();
     int densifyInterval();
@@ -157,6 +160,8 @@ public:
     void setRotationLearningRate(const float lr);
     void setPercentDense(const float percent_dense);
     void setLambdaDssim(const float lambda_dssim);
+    void setLambdaIsoReg(const float lambda_isoreg);
+    void setVisbilityThreshold(const float visibility_threshold);
     void setOpacityResetInterval(const int interval);
     void setDensifyGradThreshold(const float th);
     void setDensifyInterval(const int interval);

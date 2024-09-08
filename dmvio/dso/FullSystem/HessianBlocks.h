@@ -508,6 +508,7 @@ struct Point
 		bool colourValid;
 
 		float u,v;
+		int hostFrameID;
 
 		// Retrival flag, ever retrived by Gaussian Mapping
     	bool mbRetrived;

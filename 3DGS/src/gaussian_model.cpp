@@ -201,7 +201,7 @@ void GaussianModel::createFromPcd(
     this->max_radii2D_ = torch::zeros({this->getXYZ().size(0)}, torch::TensorOptions().device(device_type_));
 }
 
-void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration)
+void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> colors, torch::Tensor keep_mask, const int iteration)
 {
     assert(points.size() == colors.size());
     assert(points.size() % 3 == 0);
@@ -215,6 +215,12 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     torch::Tensor new_colors = torch::from_blob(
         colors.data(), {num_new_points, 3},
         torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
+
+
+    // std::cout << "keep_mask size vs sum(keep_mask):" << keep_mask.size(0) << " "<<  torch::sum(keep_mask).item<int>() << std::endl;
+
+    new_point_cloud = new_point_cloud.index({keep_mask});
+    new_colors = new_colors.index({keep_mask});
 
     if (sparse_points_xyz_.size(0) == 0) {
         sparse_points_xyz_ = new_point_cloud;

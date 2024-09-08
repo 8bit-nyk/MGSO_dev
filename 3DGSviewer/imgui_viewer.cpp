@@ -119,6 +119,7 @@ void ImGuiViewer::readConfigFromFile(std::filesystem::path cfg_path)
     rotation_lr_ = pGausMapper_->rotationLearningRate();
     percent_dense_ = pGausMapper_->percentDense();
     lambda_dssim_ = pGausMapper_->lambdaDssim();
+    lambda_isoreg_ = pGausMapper_->lambdaIsoReg();
     opacity_reset_interval_ = pGausMapper_->opacityResetInterval();
     densify_grad_th_ = pGausMapper_->densifyGradThreshold();
     densify_interval_ = pGausMapper_->densifyInterval();
@@ -381,6 +382,7 @@ void ImGuiViewer::run()
         rotation_lr_ = params_in.rotation_lr;
         percent_dense_ = params_in.percent_dense;
         lambda_dssim_ = params_in.lambda_dssim;
+        lambda_isoreg_ = params_in.lambda_isoreg;
         opacity_reset_interval_ = params_in.opacity_reset_interval;
         densify_grad_th_ = params_in.densify_grad_th;
         densify_interval_ = params_in.densify_interval;
@@ -426,6 +428,7 @@ void ImGuiViewer::run()
                 ImGui::SliderFloat("Rotation l.r.", &rotation_lr_, 0.0001f, 0.0100f, "%.5f");
                 ImGui::SliderFloat("Percent dense", &percent_dense_, 0.001f, 0.100f, "%.3f");
                 ImGui::SliderFloat("Lambda dssim", &lambda_dssim_, 0.01f, 0.40f, "%.2f");
+                ImGui::SliderFloat("Lambda IsoReg", &lambda_isoreg_, 0.01f, 10.0f, "%.2f");
                 ImGui::SliderInt("Opacity reset", &opacity_reset_interval_, 0, 6000);
                 ImGui::SliderFloat("Densify grad th.", &densify_grad_th_, 0.0001f, 0.0020f, "%.5f");
                 ImGui::SliderInt("Densify int.", &densify_interval_, 1, 400);
@@ -443,6 +446,7 @@ void ImGuiViewer::run()
         params_out.rotation_lr = rotation_lr_;
         params_out.percent_dense = percent_dense_;
         params_out.lambda_dssim = lambda_dssim_;
+        params_out.lambda_isoreg = lambda_isoreg_;
         params_out.opacity_reset_interval = opacity_reset_interval_;
         params_out.densify_grad_th = densify_grad_th_;
         params_out.densify_interval = densify_interval_;

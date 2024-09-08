@@ -126,6 +126,7 @@ protected:
     float rotation_lr_;
     float percent_dense_;
     float lambda_dssim_;
+    float lambda_isoreg_;
     int opacity_reset_interval_;
     float densify_grad_th_;
     int densify_interval_;

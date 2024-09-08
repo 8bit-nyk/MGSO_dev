@@ -141,6 +141,10 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
         settings_file["Optimization.percent_dense"].operator float();
     opt_params_.lambda_dssim_ =
         settings_file["Optimization.lambda_dssim"].operator float();
+    opt_params_.lambda_isoreg_ =
+        settings_file["Optimization.lambda_isoreg"].operator float();
+    opt_params_.visibility_threshold_ =
+        settings_file["Optimization.visibility_threshold"].operator float();
     opt_params_.densification_interval_ =
         settings_file["Optimization.densification_interval"].operator int();
     opt_params_.opacity_reset_interval_ =
@@ -316,6 +320,16 @@ float GaussianMapper::lambdaDssim()
     std::unique_lock<std::mutex> lock(mutex_settings_);
     return opt_params_.lambda_dssim_;
 }
+float GaussianMapper::lambdaIsoReg()
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    return opt_params_.lambda_isoreg_;
+}
+float GaussianMapper::visibilityThreshold()
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    return opt_params_.visibility_threshold_;
+}
 int GaussianMapper::opacityResetInterval()
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
@@ -392,6 +406,16 @@ void GaussianMapper::setLambdaDssim(const float lambda_dssim)
     std::unique_lock<std::mutex> lock(mutex_settings_);
     opt_params_.lambda_dssim_ = lambda_dssim;
 }
+void GaussianMapper::setLambdaIsoReg(const float lambda_isoreg)
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    opt_params_.lambda_isoreg_ = lambda_isoreg;
+}
+void GaussianMapper::setVisbilityThreshold(const float visibility_threshold)
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    opt_params_.visibility_threshold_ = visibility_threshold;
+}
 void GaussianMapper::setOpacityResetInterval(const int interval)
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
@@ -446,6 +470,7 @@ VariableParameters GaussianMapper::getVaribleParameters()
     params.rotation_lr = opt_params_.rotation_lr_;
     params.percent_dense = opt_params_.percent_dense_;
     params.lambda_dssim = opt_params_.lambda_dssim_;
+    params.lambda_isoreg = opt_params_.lambda_isoreg_;
     params.opacity_reset_interval = opt_params_.opacity_reset_interval_;
     params.densify_grad_th = opt_params_.densify_grad_threshold_;
     params.densify_interval = opt_params_.densification_interval_;
@@ -468,6 +493,7 @@ void GaussianMapper::setVaribleParameters(const VariableParameters &params)
     opt_params_.percent_dense_ = params.percent_dense;
     gaussians_->setPercentDense(params.percent_dense);
     opt_params_.lambda_dssim_ = params.lambda_dssim;
+    opt_params_.lambda_isoreg_ = params.lambda_isoreg;
     opt_params_.opacity_reset_interval_ = params.opacity_reset_interval;
     opt_params_.densify_grad_threshold_ = params.densify_grad_th;
     opt_params_.densification_interval_ = params.densify_interval;

@@ -81,7 +81,7 @@ public:
         std::map<point3D_id_t, Point3D> pcd,
         const float spatial_lr_scale);
 
-    void increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration);
+    void increasePcd(std::vector<float> points, std::vector<float> colors, torch::Tensor keep_mask, const int iteration);
     void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration);
 
     void trainingSetup(const GaussianOptimizationParams& training_args);

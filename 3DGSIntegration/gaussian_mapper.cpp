@@ -489,8 +489,20 @@ void GaussianMapper::trainForOneIteration()
     // Loss
     auto Ll1 = loss_utils::l1_loss(masked_image, gt_image);
     float lambda_dssim = lambdaDssim();
+    float lambda_isoreg = lambdaIsoReg();
+
     auto loss = (1.0 - lambda_dssim) * Ll1
                 + lambda_dssim * (1.0 - loss_utils::ssim(masked_image, gt_image, device_type_));
+
+    if(lambda_isoreg>0.0001){
+        torch::Tensor epsilon = torch::ones(1, torch::TensorOptions().device(gaussians_->device_type_));
+        torch::Tensor ratios = torch::amin(gaussians_->scaling_, 1)/torch::amax(gaussians_->scaling_, 1);
+        torch::Tensor clamped_ratios = torch::clamp_min(ratios, epsilon);
+        torch::Tensor LIsoReg = torch::mean(clamped_ratios - epsilon);
+
+        loss = loss + lambda_isoreg * LIsoReg;
+    }
+    
     loss.backward();
 
     torch::cuda::synchronize();
@@ -664,12 +676,71 @@ void GaussianMapper::combineMappingOperations()
             auto& associated_points = opr.associatedMapPoints();
             auto& points = std::get<0>(associated_points);
             auto& colors = std::get<1>(associated_points);
+            auto& screenspace_u = std::get<2>(associated_points);
+            auto& screenspace_v = std::get<3>(associated_points);
+            auto& hostFrameIDs = std::get<4>(associated_points);
+
+            int num_new_points = static_cast<int>(points.size() / 3);
+
+            int image_height = scene_->cameras_.begin()->second.height_;
+            int image_width = scene_->cameras_.begin()->second.width_;
+            float visibility_threshold = visibilityThreshold();
+            torch::Tensor new_screenspace_u = torch::from_blob(
+                screenspace_u.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+            torch::Tensor new_screenspace_v = torch::from_blob(
+                screenspace_v.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+            torch::Tensor new_hostFrameIDs = torch::from_blob(
+                hostFrameIDs.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kInt32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+
+            auto unique_keyframes_ret = at::_unique(new_hostFrameIDs, true, true);
+            torch::Tensor unique_keyframes_ids = std::get<0>(unique_keyframes_ret);
+            torch::Tensor unique_keyframes_invind = std::get<1>(unique_keyframes_ret);
+            int num_unique_keyframes = unique_keyframes_ids.size(0);
+            torch::Tensor keyframe_renders = torch::zeros({num_unique_keyframes, image_height, image_width},torch::TensorOptions().dtype(torch::kFloat32).device(device_type_));
+            for (auto& kf : associated_kfs) {
+                int kfid = std::get<0>(kf);
+                auto is_present = torch::any(unique_keyframes_ids == kfid);
+                if (!(is_present.item<bool>())){
+                    continue;
+                }
+                torch::Tensor unique_keyframes_ind = torch::nonzero(unique_keyframes_ids == kfid);
+
+                std::shared_ptr<GaussianKeyframe> pkf = scene_->getKeyframe(kfid);
+
+                // image_height = pkf->image_height_;
+                // image_width = pkf->image_width_;
+
+                auto empty_color = torch::ones_like(gaussians_->xyz_);
+                auto render_pkg = GaussianRenderer::render(
+                    pkf,
+                    image_height,
+                    image_width,
+                    gaussians_,
+                    pipe_params_,
+                    background_,
+                    empty_color,
+                    1.0f,
+                    true
+                );
+                torch::Tensor rendered_image = std::get<0>(render_pkg);
+                keyframe_renders.index_put_({unique_keyframes_ind}, rendered_image.index({0}));
+            }
+
+            auto batch_indices = torch::arange(num_new_points, torch::TensorOptions().device(device_type_));
+            // Stack indices
+            auto indices = torch::stack({batch_indices, new_screenspace_v, new_screenspace_u}, 1);
+            auto opacities =  torch::index_select(keyframe_renders, 0, unique_keyframes_invind).index({batch_indices, new_screenspace_v, new_screenspace_u});
+
+            auto keep_mask = opacities<visibility_threshold;
 
             // Add new points to the model
-            if (initial_mapped_ && points.size() >= 30) {
+            if (initial_mapped_ && points.size() >= 30 && torch::sum(keep_mask).item<int>() >= 30) {
                 torch::NoGradGuard no_grad;
                 std::unique_lock<std::mutex> lock_render(mutex_render_);
-                gaussians_->increasePcd(points, colors, getIteration());
+                gaussians_->increasePcd(points, colors, keep_mask, getIteration());
             }
         }
         break;

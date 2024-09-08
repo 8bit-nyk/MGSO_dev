@@ -52,6 +52,7 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
 {
 	u = u_;
 	v = v_;
+	hostFrameID = host_->frameID;
 
 	wG0 = globalCalib.wG[0];
 	hG0 = globalCalib.hG[0];

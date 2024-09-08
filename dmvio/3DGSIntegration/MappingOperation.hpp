@@ -135,9 +135,14 @@ namespace GS
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[0]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[1]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[2]);
+
+            std::get<2>(mvAssociatedMapPoints).emplace_back(p->u);
+            std::get<3>(mvAssociatedMapPoints).emplace_back(p->v);
+            std::get<4>(mvAssociatedMapPoints).emplace_back(p->hostFrameID);
         }
 
-        std::tuple<std::vector<float/*pos*/>, std::vector<float/*color*/>>&
+        std::tuple<std::vector<float/*pos*/>, std::vector<float/*color*/>, 
+                std::vector<float/*u*/>, std::vector<float/*v*/>, std::vector<int/*hostFrameID*/>>&
         associatedMapPoints() { return mvAssociatedMapPoints; }
 
     public:
@@ -151,7 +156,10 @@ namespace GS
     protected:
         // Data
         std::tuple<std::vector<float/*pos*/>,
-                std::vector<float/*color*/>> mvAssociatedMapPoints;
+                std::vector<float/*color*/>,
+                std::vector<float/*u*/>,
+                std::vector<float/*v*/>,
+                std::vector<int/*hostFrameID*/>> mvAssociatedMapPoints;;
 
         std::vector<std::tuple<
             unsigned long /*Id*/,
