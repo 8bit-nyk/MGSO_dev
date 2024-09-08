@@ -25,9 +25,9 @@ Mapper.min_num_initial_map_kfs: 2
 Mapper.new_keyframe_times_of_use: 8
 Mapper.local_BA_increased_times_of_use: 0
 Mapper.cull_keyframes: 1  # 0:false, 1 or other integer:true
-Mapper.max_keyframes: 256
-Mapper.long_term_keyframes_iteration: 8
-Mapper.cull_iterations: 5
+Mapper.max_keyframes: 512
+Mapper.long_term_keyframes_iteration: 4
+Mapper.cull_iterations: 32
 Mapper.large_rotation_threshold: 20.0
 Mapper.large_translation_threshold: 0.5
 Mapper.stable_num_iter_existence: 1
