@@ -147,6 +147,7 @@ public:
     int opacityResetInterval();
     float densifyGradThreshold();
     int densifyInterval();
+    int pruneInterval();
     int newKeyframeTimesOfUse();
     int stableNumIterExistence();
     bool isKeepingTraining();
@@ -165,6 +166,7 @@ public:
     void setOpacityResetInterval(const int interval);
     void setDensifyGradThreshold(const float th);
     void setDensifyInterval(const int interval);
+    void setPruneInterval(const int interval);
     void setNewKeyframeTimesOfUse(const int times);
     void setStableNumIterExistence(const int niter);
     void setKeepTraining(const bool keep);

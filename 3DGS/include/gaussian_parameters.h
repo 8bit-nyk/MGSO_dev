@@ -79,6 +79,7 @@ public:
         float lambda_isoreg = 1.0f,
         float visibility_threshold = 0.99f,
         int densification_interval = 100,
+        int pruning_interval = 100,
         int opacity_reset_interval = 3000,
         int densify_from_iter = 500,
         int densify_until_iter = 15'000,
@@ -99,6 +100,7 @@ public:
     float lambda_isoreg_;
     float visibility_threshold_;
     int densification_interval_;
+    int pruning_interval_;
     int opacity_reset_interval_;
     int densify_from_iter_;
     int densify_until_iter_;

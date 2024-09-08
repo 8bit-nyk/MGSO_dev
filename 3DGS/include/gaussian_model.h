@@ -81,8 +81,9 @@ public:
         std::map<point3D_id_t, Point3D> pcd,
         const float spatial_lr_scale);
 
-    void increasePcd(std::vector<float> points, std::vector<float> colors, torch::Tensor keep_mask, const int iteration);
-    void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration);
+    void increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration);
+    void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, torch::Tensor& new_opacities, const int iteration);
+    void increasePcdOpacFilter(std::vector<float> points, std::vector<float> colors, torch::Tensor cumlative_opacities, float visibility_threshold, const int iteration);
 
     void trainingSetup(const GaussianOptimizationParams& training_args);
     float updateLearningRate(int step);
@@ -117,8 +118,10 @@ public:
         float grad_threshold,
         float scene_extent);
 
-    void densifyAndPrune(
+    void densify(
         float max_grad,
+        float extent);
+    void prune(
         float min_opacity,
         float extent,
         int max_screen_size);

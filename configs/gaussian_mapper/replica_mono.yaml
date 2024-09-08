@@ -25,7 +25,7 @@ Mapper.min_num_initial_map_kfs: 2
 Mapper.new_keyframe_times_of_use: 8
 Mapper.local_BA_increased_times_of_use: 0
 Mapper.cull_keyframes: 1  # 0:false, 1 or other integer:true
-Mapper.max_keyframes: 128
+Mapper.max_keyframes: 256
 Mapper.long_term_keyframes_iteration: 8
 Mapper.cull_iterations: 5
 Mapper.large_rotation_threshold: 20.0
@@ -65,8 +65,11 @@ Optimization.rotation_lr: 0.001 #0.001
 # Densification
 Optimization.percent_dense: 0.01
 Optimization.lambda_dssim: 0.2
+Optimization.lambda_isoreg: 0
 Optimization.densification_interval: 1024
+Optimization.pruning_interval: 1024
 Optimization.opacity_reset_interval: 0  # 0:never, 1:always, others:periodically
+Optimization.visibility_threshold: 1.0
 Optimization.prune_big_point_after_iter: 30000
 Optimization.densify_min_opacity: 0.02 #0.005
 Optimization.densify_from_iter: 1000000

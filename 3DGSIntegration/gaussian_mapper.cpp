@@ -527,12 +527,19 @@ void GaussianMapper::trainForOneIteration()
 
             if ((getIteration() > opt_params_.densify_from_iter_) &&
                 (getIteration() % densifyInterval()== 0)) {
-                int size_threshold = (getIteration() > prune_big_point_after_iter_) ? 20 : 0;
-                gaussians_->densifyAndPrune(
-                    densifyGradThreshold(),
-                    densify_min_opacity_,//0.005,//
+                gaussians_->densify(
+                        densifyGradThreshold(),
+                        scene_->cameras_extent_
+                );
+            }
+            if ((getIteration() > opt_params_.densify_from_iter_) &&
+                (getIteration() % pruneInterval()== 0)) {
+                int max_screen_size = (getIteration() > prune_big_point_after_iter_) ? 20 : 0;
+
+                gaussians_->prune(
+                    densify_min_opacity_,
                     scene_->cameras_extent_,
-                    size_threshold
+                    max_screen_size
                 );
             }
 
@@ -684,7 +691,7 @@ void GaussianMapper::combineMappingOperations()
 
             int image_height = scene_->cameras_.begin()->second.height_;
             int image_width = scene_->cameras_.begin()->second.width_;
-            float visibility_threshold = visibilityThreshold();
+
             torch::Tensor new_screenspace_u = torch::from_blob(
                 screenspace_u.data(), {num_new_points, 1},
                 torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
@@ -732,15 +739,11 @@ void GaussianMapper::combineMappingOperations()
             auto batch_indices = torch::arange(num_new_points, torch::TensorOptions().device(device_type_));
             // Stack indices
             auto indices = torch::stack({batch_indices, new_screenspace_v, new_screenspace_u}, 1);
-            auto opacities =  torch::index_select(keyframe_renders, 0, unique_keyframes_invind).index({batch_indices, new_screenspace_v, new_screenspace_u});
+            auto cumlative_opacities =  torch::index_select(keyframe_renders, 0, unique_keyframes_invind).index({batch_indices, new_screenspace_v, new_screenspace_u});
 
-            auto keep_mask = opacities<visibility_threshold;
-
-            // Add new points to the model
-            if (initial_mapped_ && points.size() >= 30 && torch::sum(keep_mask).item<int>() >= 30) {
-                torch::NoGradGuard no_grad;
+            if (initial_mapped_ && points.size() >= 30) {
                 std::unique_lock<std::mutex> lock_render(mutex_render_);
-                gaussians_->increasePcd(points, colors, keep_mask, getIteration());
+                gaussians_->increasePcdOpacFilter(points, colors, cumlative_opacities, visibilityThreshold(), getIteration());
             }
         }
         break;

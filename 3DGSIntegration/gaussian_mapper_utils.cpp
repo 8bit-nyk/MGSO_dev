@@ -147,6 +147,8 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
         settings_file["Optimization.visibility_threshold"].operator float();
     opt_params_.densification_interval_ =
         settings_file["Optimization.densification_interval"].operator int();
+    opt_params_.pruning_interval_ =
+        settings_file["Optimization.pruning_interval"].operator int();
     opt_params_.opacity_reset_interval_ =
         settings_file["Optimization.opacity_reset_interval"].operator int();
     opt_params_.densify_from_iter_ =
@@ -345,6 +347,11 @@ int GaussianMapper::densifyInterval()
     std::unique_lock<std::mutex> lock(mutex_settings_);
     return opt_params_.densification_interval_;
 }
+int GaussianMapper::pruneInterval()
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    return opt_params_.pruning_interval_;
+}
 int GaussianMapper::newKeyframeTimesOfUse()
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
@@ -430,6 +437,11 @@ void GaussianMapper::setDensifyInterval(const int interval)
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
     opt_params_.densification_interval_ = interval;
+}
+void GaussianMapper::setPruneInterval(const int interval)
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    opt_params_.pruning_interval_ = interval;
 }
 void GaussianMapper::setNewKeyframeTimesOfUse(const int times)
 {
