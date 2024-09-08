@@ -9,8 +9,8 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
 
 
@@ -30,7 +30,7 @@
  * 
  * @return std::tuple<render, viewspace_points, visibility_filter, radii>, which are all `torch::Tensor`
  */
-std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
+std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
 GaussianRenderer::render(
     std::shared_ptr<GaussianKeyframe> viewpoint_camera,
     int image_height,
@@ -67,9 +67,16 @@ GaussianRenderer::render(
     // Create zero tensor. We will use it to make pytorch return gradients of the 2D (screen-space) means
     auto screenspace_points = torch::zeros_like(pc->getXYZ(),
         torch::TensorOptions().dtype(pc->getXYZ().dtype()).requires_grad(true).device(torch::kCUDA));
-    try {screenspace_points.retain_grad();}
+    auto screenspace_points_densify = torch::zeros_like(pc->getXYZ(),
+        torch::TensorOptions().dtype(pc->getXYZ().dtype()).requires_grad(true).device(torch::kCUDA));
+    
+    try {  
+        screenspace_points.retain_grad();
+        screenspace_points_densify.retain_grad();
+    }
     catch (const std::exception& e) {;} // pass
     auto means2D = screenspace_points;
+    auto means2D_densify = screenspace_points_densify;
     auto opacity = pc->getOpacityActivation();
 
     /* If precomputed 3d covariance is provided, use it. If not, then it will be computed from
@@ -117,6 +124,7 @@ GaussianRenderer::render(
     auto [rendered_image, radii] = rasterizer.forward(
         means3D,
         means2D,
+        means2D_densify,
         opacity,
         has_shs,
         has_color_precomp,
@@ -137,6 +145,7 @@ GaussianRenderer::render(
         rendered_image,     /*render*/
         means2D,            /*viewspace_points*/
         radii > 0,          /*visibility_filter*/
-        radii               /*radii*/
+        radii,               /*radii*/
+        means2D_densify    /*screenspace_points_densify*/
     );
 }

@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -182,7 +184,7 @@ PC_output FullSystem::createPCOutput(Point* p, SE3 camToWorld)
 	tmp_point_output.y = worldPoint[1];
 	tmp_point_output.z = worldPoint[2];
 
-	Eigen::Vector3f color = p->getColourRGB();
+	Eigen::Vector3f color = p->getColourRGBfloat();
 	tmp_point_output.r = static_cast<unsigned char>(255.0f*color[0]);
 	tmp_point_output.g = static_cast<unsigned char>(255.0f*color[1]);
 	tmp_point_output.b = static_cast<unsigned char>(255.0f*color[2]);

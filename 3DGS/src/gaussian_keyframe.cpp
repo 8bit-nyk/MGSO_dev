@@ -1,22 +1,28 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
 
+
+
 #include "3DGS/include/gaussian_keyframe.h"
+
+
 
 void GaussianKeyframe::setPose(
     const double qw,
@@ -99,28 +105,11 @@ void GaussianKeyframe::setCameraParams(const Camera& camera)
     }
 }
 
-void GaussianKeyframe::setPoints2D(const std::vector<Eigen::Vector2d>& points2D)
-{
-    this->points2D_.clear();
-    auto num_points2D = points2D.size();
-    this->points2D_.resize(num_points2D);
-    for (point2D_idx_t point2D_idx = 0; point2D_idx < num_points2D; ++point2D_idx) {
-        points2D_[point2D_idx].xy_ = points2D[point2D_idx];
-    }
-}
-
-void GaussianKeyframe::setPoint3DIdxForPoint2D(
-    const point2D_idx_t point2D_idx,
-    const point3D_id_t point3D_id)
-{
-    points2D_.at(point2D_idx).point3D_id_ = point3D_id;
-}
-
 void GaussianKeyframe::computeTransformTensors()
 {
     if (this->set_pose_ && this->set_camera_) {
         this->world_view_transform_ = tensor_utils::EigenMatrix2TorchTensor(
-            this->getWorld2View2(this->trans_, this->scale_),
+            this->getWorld2View2(this->g_trans_, this->g_scale_),
             torch::kCUDA
         ).transpose(0, 1);
 

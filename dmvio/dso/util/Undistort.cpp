@@ -539,6 +539,18 @@ ImageAndExposure* Undistort::undistort(const MinimalImage<T>* image_raw, float e
 template ImageAndExposure* Undistort::undistort<unsigned char>(const MinimalImage<unsigned char>* image_raw, float exposure, double timestamp, float factor, bool useColourPassed) const;
 template ImageAndExposure* Undistort::undistort<unsigned short>(const MinimalImage<unsigned short>* image_raw, float exposure, double timestamp, float factor, bool useColourPassed) const;
 
+/**
+ * @brief Undistorts colour images
+ * 
+ * @tparam T 
+ * @param r_image 
+ * @param g_image 
+ * @param b_image 
+ * @param out_image 
+ * @param exposure 
+ * @param timestamp 
+ * @param factor 
+ */
 template<typename T>
 void Undistort::undistort_colour(MinimalImage<T>* r_image, MinimalImage<T>* g_image, MinimalImage<T>* b_image, ImageAndExposure* out_image, float exposure, double timestamp, float factor)
 {

@@ -61,6 +61,8 @@ globalSettings(globalSettings_), Point()
 	// Set static values & initialization.
 	u = rawPoint->u;
 	v = rawPoint->v;
+	hostFrameID = rawPoint->hostFrameID;
+	
 	assert(std::isfinite(rawPoint->idepth_max));
 	// idepth_init = rawPoint->idepth_GT;
 
@@ -79,9 +81,10 @@ globalSettings(globalSettings_), Point()
 
 	if(rawPoint->colourValid){
 		colourValid = true;
-		for(int i = 0; i < PATTERNNUM; i++){
-			colour3[i] = rawPoint->colour3[i];
-		}
+	}
+
+	for(int i = 0; i < PATTERNNUM; i++){
+		colour3[i] = rawPoint->colour3[i];
 	}
 
 	efPoint=0;

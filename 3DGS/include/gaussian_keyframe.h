@@ -1,20 +1,24 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
+
+
 
 #pragma once
 
@@ -28,10 +32,11 @@
 
 #include "types.h"
 #include "camera.h"
-#include "point2d.h"
 #include "general_utils.h"
 #include "graphics_utils.h"
 #include "tensor_utils.h"
+
+
 
 class GaussianKeyframe
 {
@@ -58,11 +63,6 @@ public:
     Sophus::SE3f getPosef();
 
     void setCameraParams(const Camera& camera);
-
-    void setPoints2D(const std::vector<Eigen::Vector2d>& points2D);
-    void setPoint3DIdxForPoint2D(
-        const point2D_idx_t point2D_idx,
-        const point3D_id_t point3D_id);
 
     void computeTransformTensors();
 
@@ -100,7 +100,6 @@ public:
     std::vector<std::size_t> gaus_pyramid_width_;            ///< gaus_pyramid image
     std::vector<std::size_t> gaus_pyramid_height_;           ///< gaus_pyramid image
     std::vector<torch::Tensor> gaus_pyramid_original_image_; ///< gaus_pyramid image
-    // Tensor gt_alpha_mask_;
 
     std::vector<float> intr_; ///< intrinsics
 
@@ -110,27 +109,21 @@ public:
     bool set_pose_ = false;
     bool set_projection_matrix_ = false;
 
+    // Transform of the keyframe
     Eigen::Quaterniond R_quaternion_;  ///< extrinsics
     Eigen::Vector3d t_;                ///< extrinsics
     Sophus::SE3d Tcw_;                 ///< extrinsics
 
-    torch::Tensor R_tensor_; ///< extrinsics
-    torch::Tensor t_tensor_; ///< extrinsics
-
     float zfar_ = 100.0f;
     float znear_ = 0.01f;
 
-    Eigen::Vector3f trans_ = {0.0f, 0.0f, 0.0f};
-    float scale_ = 1.0f;
+    // Translation and Scale of the Global Frame
+    Eigen::Vector3f g_trans_ = {0.0f, 0.0f, 0.0f};
+    float g_scale_ = 1.0f;
 
+    // Tensor forms of the camera transformations
     torch::Tensor world_view_transform_;    ///< transform tensors
     torch::Tensor projection_matrix_;       ///< transform tensors
     torch::Tensor full_proj_transform_;     ///< transform tensors
     torch::Tensor camera_center_;           ///< transform tensors
-
-    std::vector<Point2D> points2D_;
-    std::vector<float> kps_pixel_;
-    std::vector<float> kps_point_local_;
-
-    bool done_inactive_geo_densify_ = false;
 };

@@ -1,19 +1,21 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
 
 
@@ -50,11 +52,11 @@ GaussianMapper::GaussianMapper(
         iteration_(0),
         ema_loss_for_log_(0.0f),
         SLAM_ended_(false),
-        loop_closure_iteration_(false),
         min_num_initial_map_kfs_(15UL),
         large_rot_th_(1e-1f),
         large_trans_th_(1e-2f),
-        training_report_interval_(0)
+        training_report_interval_(0),
+        add_keyframes_(0)
 {
     // =========================== Set up paths and configs =========================
     // Random seed
@@ -264,7 +266,7 @@ void GaussianMapper::run()
 								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
 								pKF->shell->camToWorld);
                     point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
-                    Eigen::Vector3f color = pMP->getColourRGB();
+                    Eigen::Vector3f color = pMP->getColourRGBfloat();
                     point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
                     scene_->cachePoint3D(pMP->totalPointID, point3D);
                 }
@@ -274,7 +276,7 @@ void GaussianMapper::run()
 								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
 								pKF->shell->camToWorld);
                     point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
-                    Eigen::Vector3f color = IpMP->getColourRGB();
+                    Eigen::Vector3f color = IpMP->getColourRGBfloat();
                     point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
                     scene_->cachePoint3D(IpMP->totalPointID, point3D);
 				}
@@ -284,7 +286,7 @@ void GaussianMapper::run()
 								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
 								pKF->shell->camToWorld);
                     point3D.xyz_(0) = pos.x(); point3D.xyz_(1) = pos.y(); point3D.xyz_(2) = pos.z();
-                    Eigen::Vector3f color = ImP->getColourRGB();
+                    Eigen::Vector3f color = ImP->getColourRGBfloat();
                     point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
                     scene_->cachePoint3D(ImP->totalPointID, point3D);
 				}
@@ -346,13 +348,17 @@ void GaussianMapper::run()
     printf("Starting incremental mapping!\n");
     // Second loop: Incremental gaussian mapping
     int SLAM_stop_iter = 0;
+    int loops = 0;
     while (!isStopped()) {
         // Check conditions for incremental mapping
         if (hasMetIncrementalMappingConditions()) {
             // combineMappingOperations() gets the queued mapping operations from the SLAM system
             combineMappingOperations();
-            if (cull_keyframes_)
+            if (cull_keyframes_ && (loops%cull_iterations_==0))
                 cullKeyframes();
+            if (loops%long_term_keyframes_iteration_== 0)
+                add_keyframes_ ++;
+            loops++;
         }
 
         // Invoke training
@@ -376,10 +382,16 @@ void GaussianMapper::run()
         n_delay_iters = densify_interval * 0.8;
     }
 
+    c10::cuda::CUDACachingAllocator::emptyCache();
+
     // Save and clear
-    renderAndRecordAllKeyframes("_shutdown");
-    savePly(result_dir_ / (std::to_string(getIteration()) + "_shutdown") / "ply");
-    writeKeyframeUsedTimes(result_dir_ / "used_times", "final");
+    if (record_){
+        renderAndRecordAllKeyframes("_shutdown");
+        writeKeyframeUsedTimes(result_dir_ / "used_times", "final");
+    }
+    if (savePLY_){
+        savePly(result_dir_ / (std::to_string(getIteration()) + "_shutdown") / "ply");
+    }
 
     signalStop();
 }
@@ -477,8 +489,20 @@ void GaussianMapper::trainForOneIteration()
     // Loss
     auto Ll1 = loss_utils::l1_loss(masked_image, gt_image);
     float lambda_dssim = lambdaDssim();
+    float lambda_isoreg = lambdaIsoReg();
+
     auto loss = (1.0 - lambda_dssim) * Ll1
                 + lambda_dssim * (1.0 - loss_utils::ssim(masked_image, gt_image, device_type_));
+
+    if(lambda_isoreg>0.0001){
+        torch::Tensor epsilon = torch::ones(1, torch::TensorOptions().device(gaussians_->device_type_));
+        torch::Tensor ratios = torch::amin(gaussians_->scaling_, 1)/torch::amax(gaussians_->scaling_, 1);
+        torch::Tensor clamped_ratios = torch::clamp_min(ratios, epsilon);
+        torch::Tensor LIsoReg = torch::mean(clamped_ratios - epsilon);
+
+        loss = loss + lambda_isoreg * LIsoReg;
+    }
+    
     loss.backward();
 
     torch::cuda::synchronize();
@@ -498,17 +522,24 @@ void GaussianMapper::trainForOneIteration()
                 {visibility_filter},
                 torch::max(gaussians_->max_radii2D_.index({visibility_filter}),
                             radii.index({visibility_filter})));
-            // if (!isdoingGausPyramidTraining() || training_level < num_gaus_pyramid_sub_levels_)
-                gaussians_->addDensificationStats(viewspace_point_tensor, visibility_filter);
+                auto viewspace_point_tensor_densify = std::get<4>(render_pkg);               
+                gaussians_->addDensificationStats(viewspace_point_tensor_densify, visibility_filter);
 
             if ((getIteration() > opt_params_.densify_from_iter_) &&
                 (getIteration() % densifyInterval()== 0)) {
-                int size_threshold = (getIteration() > prune_big_point_after_iter_) ? 20 : 0;
-                gaussians_->densifyAndPrune(
-                    densifyGradThreshold(),
-                    densify_min_opacity_,//0.005,//
+                gaussians_->densify(
+                        densifyGradThreshold(),
+                        scene_->cameras_extent_
+                );
+            }
+            if ((getIteration() > opt_params_.densify_from_iter_) &&
+                (getIteration() % pruneInterval()== 0)) {
+                int max_screen_size = (getIteration() > prune_big_point_after_iter_) ? 20 : 0;
+
+                gaussians_->prune(
+                    densify_min_opacity_,
                     scene_->cameras_extent_,
-                    size_threshold
+                    max_screen_size
                 );
             }
 
@@ -537,16 +568,11 @@ void GaussianMapper::trainForOneIteration()
                 pipe_params_,
                 background_
             );
-        if ((all_keyframes_record_interval_ && getIteration() % all_keyframes_record_interval_ == 0)
-            // || loop_closure_iteration_
-            )
+        if ((all_keyframes_record_interval_ && getIteration() % all_keyframes_record_interval_ == 0))
         {
             renderAndRecordAllKeyframes();
             savePly(result_dir_ / std::to_string(getIteration()) / "ply");
         }
-
-        if (loop_closure_iteration_)
-            loop_closure_iteration_ = false;
 
         // Optimizer step
         if (getIteration() < opt_params_.iterations_) {
@@ -582,19 +608,34 @@ void GaussianMapper::cullKeyframes()
 {
     std::unordered_set<unsigned long> kfids =
         pSLAM_->GetCurrentKeyFrameIds();
-    std::vector<unsigned long> kfids_to_erase;
     std::size_t nkfs = scene_->keyframes().size();
-    kfids_to_erase.reserve(nkfs);
 
-    for (auto& kfit : scene_->keyframes()) {
-        unsigned long kfid = kfit.first;
-        if (kfids.find(kfid) == kfids.end()) {
-            kfids_to_erase.emplace_back(kfid);
+    if (nkfs > (max_keyframes_ + add_keyframes_)){
+        int num_to_delete = nkfs-(max_keyframes_+add_keyframes_);
+
+        int to_delete = 0;
+        int max_rand_runs = 64;
+
+        while(to_delete<num_to_delete){
+            if (max_rand_runs<=0) break;
+
+            auto it = scene_->keyframes().begin();
+            std::advance(it, rand() % nkfs);
+            unsigned long kfid = it->first;
+
+            if (kfids.find(kfid) != kfids.end()) {
+                max_rand_runs--;
+                continue;
+            }
+            if (kfid%long_term_keyframes_iteration_ == 0){
+                max_rand_runs--;
+                continue;
+            }
+
+            to_delete++;
+            scene_->keyframes_deleted_.emplace(kfid, scene_->keyframes_[kfid]);
+            scene_->keyframes().erase(kfid);
         }
-    }
-
-    for (auto& kfid : kfids_to_erase) {
-        scene_->keyframes().erase(kfid);
     }
 }
 
@@ -642,12 +683,67 @@ void GaussianMapper::combineMappingOperations()
             auto& associated_points = opr.associatedMapPoints();
             auto& points = std::get<0>(associated_points);
             auto& colors = std::get<1>(associated_points);
+            auto& screenspace_u = std::get<2>(associated_points);
+            auto& screenspace_v = std::get<3>(associated_points);
+            auto& hostFrameIDs = std::get<4>(associated_points);
 
-            // Add new points to the model
+            int num_new_points = static_cast<int>(points.size() / 3);
+
+            int image_height = scene_->cameras_.begin()->second.height_;
+            int image_width = scene_->cameras_.begin()->second.width_;
+
+            torch::Tensor new_screenspace_u = torch::from_blob(
+                screenspace_u.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+            torch::Tensor new_screenspace_v = torch::from_blob(
+                screenspace_v.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+            torch::Tensor new_hostFrameIDs = torch::from_blob(
+                hostFrameIDs.data(), {num_new_points, 1},
+                torch::TensorOptions().dtype(torch::kInt32)).to(device_type_).squeeze(1).to(torch::TensorOptions().dtype(torch::kLong));
+
+            auto unique_keyframes_ret = at::_unique(new_hostFrameIDs, true, true);
+            torch::Tensor unique_keyframes_ids = std::get<0>(unique_keyframes_ret);
+            torch::Tensor unique_keyframes_invind = std::get<1>(unique_keyframes_ret);
+            int num_unique_keyframes = unique_keyframes_ids.size(0);
+            torch::Tensor keyframe_renders = torch::zeros({num_unique_keyframes, image_height, image_width},torch::TensorOptions().dtype(torch::kFloat32).device(device_type_));
+            for (auto& kf : associated_kfs) {
+                int kfid = std::get<0>(kf);
+                auto is_present = torch::any(unique_keyframes_ids == kfid);
+                if (!(is_present.item<bool>())){
+                    continue;
+                }
+                torch::Tensor unique_keyframes_ind = torch::nonzero(unique_keyframes_ids == kfid);
+
+                std::shared_ptr<GaussianKeyframe> pkf = scene_->getKeyframe(kfid);
+
+                // image_height = pkf->image_height_;
+                // image_width = pkf->image_width_;
+
+                auto empty_color = torch::ones_like(gaussians_->xyz_);
+                auto render_pkg = GaussianRenderer::render(
+                    pkf,
+                    image_height,
+                    image_width,
+                    gaussians_,
+                    pipe_params_,
+                    background_,
+                    empty_color,
+                    1.0f,
+                    true
+                );
+                torch::Tensor rendered_image = std::get<0>(render_pkg);
+                keyframe_renders.index_put_({unique_keyframes_ind}, rendered_image.index({0}));
+            }
+
+            auto batch_indices = torch::arange(num_new_points, torch::TensorOptions().device(device_type_));
+            // Stack indices
+            auto indices = torch::stack({batch_indices, new_screenspace_v, new_screenspace_u}, 1);
+            auto cumlative_opacities =  torch::index_select(keyframe_renders, 0, unique_keyframes_invind).index({batch_indices, new_screenspace_v, new_screenspace_u});
+
             if (initial_mapped_ && points.size() >= 30) {
-                torch::NoGradGuard no_grad;
                 std::unique_lock<std::mutex> lock_render(mutex_render_);
-                gaussians_->increasePcd(points, colors, getIteration());
+                gaussians_->increasePcdOpacFilter(points, colors, cumlative_opacities, visibilityThreshold(), getIteration());
             }
         }
         break;

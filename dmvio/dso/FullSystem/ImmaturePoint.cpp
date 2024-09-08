@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -50,6 +52,7 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
 {
 	u = u_;
 	v = v_;
+	hostFrameID = host_->frameID;
 
 	wG0 = globalCalib.wG[0];
 	hG0 = globalCalib.hG[0];
@@ -69,14 +72,12 @@ ImmaturePoint::ImmaturePoint(int u_, int v_, Global_Calib& globalCalib_, FrameHe
         Vec3f ptc = getInterpolatedElement33BiLin(host->dI, u+dx, v+dy, wG0, hG0);
 		color[idx] = ptc[0]; // Set pixel internsity
 
-		if(colourValid){
-			int u_int = static_cast<int>(u);
-			int v_int = static_cast<int>(v);
-			unsigned int index = (v_int*wG0+u_int)*3;
-			colour3[idx][0]	= host->dI_c_data[index]; 
-			colour3[idx][1] = host->dI_c_data[index+1]; 
-			colour3[idx][2]	= host->dI_c_data[index+2];
-		}
+		int u_int = static_cast<int>(u);
+		int v_int = static_cast<int>(v);
+		unsigned int index = (v_int*wG0+u_int)*3;
+		colour3[idx][0]	= host->dI_c_data[index]; 
+		colour3[idx][1] = host->dI_c_data[index+1]; 
+		colour3[idx][2]	= host->dI_c_data[index+2];
 
 		if(!std::isfinite(color[idx])) {energyTH=NAN; return;}
 

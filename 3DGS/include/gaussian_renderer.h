@@ -9,8 +9,8 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
 
 
@@ -33,7 +33,7 @@
 class GaussianRenderer
 {
 public:
-    static std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> render(
+    static std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> render(
         std::shared_ptr<GaussianKeyframe> viewpoint_camera,
         int image_height,
         int image_width,

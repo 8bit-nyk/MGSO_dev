@@ -9,8 +9,8 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
 
 
@@ -162,8 +162,6 @@ void GaussianModel::createFromPcd(
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
 
-    // std::cout << "[Gaussian Model]Number of points at initialization : " << fused_point_cloud.size(0) << std::endl;
-
     torch::Tensor point_cloud_copy = fused_point_cloud.clone();
     torch::Tensor dist2 = torch::clamp_min(distCUDA2(point_cloud_copy), 0.0000001);
     torch::Tensor scales = torch::log(torch::sqrt(dist2));
@@ -203,9 +201,50 @@ void GaussianModel::createFromPcd(
     this->max_radii2D_ = torch::zeros({this->getXYZ().size(0)}, torch::TensorOptions().device(device_type_));
 }
 
+void GaussianModel::increasePcdOpacFilter(std::vector<float> points, std::vector<float> colors, torch::Tensor cumlative_opacities, float visibility_threshold, const int iteration) 
+{
+    // auto keep_mask = torch::ones_like(new_types);
+    auto keep_mask = cumlative_opacities < visibility_threshold;
+    // auto keep_mask = new_types == 0;
+
+    int num_new_points = static_cast<int>(points.size() / 3);
+    torch::Tensor new_point_cloud = torch::from_blob(
+        points.data(), {num_new_points, 3},
+        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
+    torch::Tensor new_colors = torch::from_blob(
+        colors.data(), {num_new_points, 3},
+        torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
+
+    new_point_cloud = new_point_cloud.index({keep_mask});
+    new_colors = new_colors.index({keep_mask});
+    cumlative_opacities = cumlative_opacities.index({keep_mask});
+
+    float low_opacity = 0.3;
+
+    // Clone the very low opacity gaussians.
+    torch::Tensor clone_indicies = (cumlative_opacities < low_opacity);
+    torch::Tensor cumlative_opacities_extend = cumlative_opacities.index({clone_indicies});
+    torch::Tensor new_colors_extend = new_colors.index({clone_indicies});
+    torch::Tensor point_cloud_extend = new_point_cloud.index({clone_indicies});
+    auto clone_gauss_noise = torch::randn_like(point_cloud_extend) * 0.1;
+    point_cloud_extend = point_cloud_extend + clone_gauss_noise;
+    new_point_cloud = torch::cat({new_point_cloud, point_cloud_extend}, 0);
+    new_colors = torch::cat({new_colors, new_colors_extend}, 0);
+    cumlative_opacities = torch::cat({cumlative_opacities, cumlative_opacities_extend}, 0);
+
+    // Initialize novel gaussians to be opaque
+    auto new_opacities = 0.1 * torch::ones_like(cumlative_opacities);
+    new_opacities = torch::where(cumlative_opacities < low_opacity, 0.9, new_opacities).unsqueeze(1);
+
+    // Add new points to the model
+    if (torch::sum(keep_mask).item<int>() >= 30) {
+        torch::NoGradGuard no_grad;
+        this->increasePcd(new_point_cloud, new_colors, new_opacities, iteration);
+    }
+}
+
 void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration)
 {
-// auto time1 = std::chrono::steady_clock::now();
     assert(points.size() == colors.size());
     assert(points.size() % 3 == 0);
     auto num_new_points = static_cast<int>(points.size() / 3);
@@ -215,11 +254,9 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     torch::Tensor new_point_cloud = torch::from_blob(
         points.data(), {num_new_points, 3},
         torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        // torch::zeros({num_new_points, 3}, xyz_.options());
     torch::Tensor new_colors = torch::from_blob(
         colors.data(), {num_new_points, 3},
         torch::TensorOptions().dtype(torch::kFloat32)).to(device_type_);
-        // torch::zeros({num_new_points, 3}, xyz_.options());
 
     if (sparse_points_xyz_.size(0) == 0) {
         sparse_points_xyz_ = new_point_cloud;
@@ -243,9 +280,6 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
         {torch::indexing::Slice(),
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
-
-    // std::cout << "[Gaussian Model]Number of points increase : "
-    //           << num_new_points << std::endl;
 
     torch::Tensor dist2 = torch::clamp_min(
         distCUDA2(new_point_cloud.clone()), 0.0000001);
@@ -281,10 +315,6 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     auto new_scaling = scales;
     auto new_rotation = rots;
 
-// auto time2 = std::chrono::steady_clock::now();
-// auto time = std::chrono::duration_cast<std::chrono::milliseconds>(time2-time1).count();
-// std::cout << "increasePcd(umap) preparation time: " << time << " ms" <<std::endl;
-
     densificationPostfix(
         new_xyz,
         new_features_dc,
@@ -296,14 +326,10 @@ void GaussianModel::increasePcd(std::vector<float> points, std::vector<float> co
     );
 
     c10::cuda::CUDACachingAllocator::emptyCache();
-// auto time3 = std::chrono::steady_clock::now();
-// time = std::chrono::duration_cast<std::chrono::milliseconds>(time3-time2).count();
-// std::cout << "increasePcd(umap) postfix time: " << time << " ms" <<std::endl;
 }
 
-void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration)
+void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, torch::Tensor& new_opacities, const int iteration)
 {
-// auto time1 = std::chrono::steady_clock::now();
     auto num_new_points = new_point_cloud.size(0);
     if (num_new_points == 0)
         return;
@@ -331,9 +357,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
          torch::indexing::Slice(3, features.size(1)),
          torch::indexing::Slice(1, features.size(2))}) = 0.0f;
 
-    // std::cout << "[Gaussian Model]Number of points increase : "
-    //           << num_new_points << std::endl;
-
     torch::Tensor dist2 = torch::clamp_min(
         distCUDA2(new_point_cloud.clone()), 0.0000001);
     torch::Tensor scales = torch::log(torch::sqrt(dist2));
@@ -343,10 +366,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
         {new_point_cloud.size(0), 4},
          torch::TensorOptions().device(device_type_));
     rots.index({torch::indexing::Slice(), 0}) = 1;
-    torch::Tensor opacities = GEN_UTIL::inverse_sigmoid(
-        0.1f * torch::ones(
-                   {new_point_cloud.size(0), 1},
-                   torch::TensorOptions().dtype(torch::kFloat).device(device_type_)));
 
     torch::Tensor new_exist_since_iter = torch::full(
         {new_point_cloud.size(0)},
@@ -364,13 +383,9 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
                                                       torch::indexing::Slice(1, features.size(2))})
                                           .transpose(1, 2)
                                           .contiguous();
-    auto new_opacities = opacities;
+    new_opacities = GEN_UTIL::inverse_sigmoid(0.1f * new_opacities);
     auto new_scaling = scales;
     auto new_rotation = rots;
-
-// auto time2 = std::chrono::steady_clock::now();
-// auto time = std::chrono::duration_cast<std::chrono::milliseconds>(time2-time1).count();
-// std::cout << "increasePcd(tensor) preparation time: " << time << " ms" <<std::endl;
 
     densificationPostfix(
         new_xyz,
@@ -383,10 +398,6 @@ void GaussianModel::increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& n
     );
 
     c10::cuda::CUDACachingAllocator::emptyCache();
-
-// auto time3 = std::chrono::steady_clock::now();
-// time = std::chrono::duration_cast<std::chrono::milliseconds>(time3-time2).count();
-// std::cout << "increasePcd(tensor) postfix time: " << time << " ms" <<std::endl;
 }
 
 
@@ -395,32 +406,27 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
     setPercentDense(training_args.percent_dense_);
     this->xyz_gradient_accum_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
     this->denom_ = torch::zeros({this->getXYZ().size(0), 1}, torch::TensorOptions().device(device_type_));
-    this->xyz_scheduler_args_ = GEN_UTIL::Expon_lr_func(training_args.position_lr_init_ * this->spatial_lr_scale_,
-                                              training_args.position_lr_final_ * this->spatial_lr_scale_,
-                                              training_args.position_lr_delay_mult_,
-                                              training_args.position_lr_max_steps_);
 
     torch::optim::AdamOptions adam_options;
-    adam_options.set_lr(0.0);
-    adam_options.eps() = 1e-15;
+    adam_options.set_lr(0.0); adam_options.eps() = 1e-15;
 
     this->optimizer_.reset(new torch::optim::Adam(Tensor_vec_xyz_, adam_options));
     optimizer_->param_groups()[0].options().set_lr(training_args.position_lr_init_ * this->spatial_lr_scale_);
-
     optimizer_->add_param_group(Tensor_vec_feature_dc_);
     optimizer_->param_groups()[1].options().set_lr(training_args.feature_lr_);
-
     optimizer_->add_param_group(Tensor_vec_feature_rest_);
     optimizer_->param_groups()[2].options().set_lr(training_args.feature_lr_ / 20.0);
-
     optimizer_->add_param_group(Tensor_vec_opacity_);
     optimizer_->param_groups()[3].options().set_lr(training_args.opacity_lr_);
-
     optimizer_->add_param_group(Tensor_vec_scaling_);
     optimizer_->param_groups()[4].options().set_lr(training_args.scaling_lr_);
-
     optimizer_->add_param_group(Tensor_vec_rotation_);
     optimizer_->param_groups()[5].options().set_lr(training_args.rotation_lr_);
+
+    this->xyz_scheduler_args_ = GEN_UTIL::Expon_lr_func(training_args.position_lr_init_ * this->spatial_lr_scale_,
+                                                        training_args.position_lr_final_ * this->spatial_lr_scale_,
+                                                        training_args.position_lr_delay_mult_,
+                                                        training_args.position_lr_max_steps_);
 }
 
 
@@ -435,7 +441,7 @@ void GaussianModel::trainingSetup(const GaussianOptimizationParams& training_arg
 float GaussianModel::updateLearningRate(int step)
 {
     float lr = xyz_scheduler_args_(step);
-    optimizer_->param_groups()[0].options().set_lr(lr); // Tensor_vec_xyz_
+    optimizer_->param_groups()[0].options().set_lr(lr);
     return lr;
 }
 
@@ -472,7 +478,9 @@ void GaussianModel::resetOpacity()
         torch::min(
             this->getOpacityActivation(),
             torch::ones_like(this->getOpacityActivation() * 0.01)));
+   
     torch::Tensor optimizable_tensors = this->replaceTensorToOptimizer(opacities_new, 3); // "opacity"
+    
     this->opacity_ = optimizable_tensors;
     this->Tensor_vec_opacity_ = {this->opacity_};
 }
@@ -488,7 +496,6 @@ torch::Tensor GaussianModel::replaceTensorToOptimizer(torch::Tensor& tensor, int
     new_state->step(stored_state.step());
     new_state->exp_avg(torch::zeros_like(tensor));
     new_state->exp_avg_sq(torch::zeros_like(tensor));
-    // new_state->max_exp_avg_sq(stored_state.max_exp_avg_sq().clone()); // needed only when options.amsgrad(true), which is false by default
 
     state.erase(key);
     param = tensor.requires_grad_();
@@ -712,18 +719,16 @@ void GaussianModel::densifyAndClone(
     );
 }
 
-void GaussianModel::densifyAndPrune(
-    float max_grad,
-    float min_opacity,
-    float extent,
-    int max_screen_size)
+void GaussianModel::densify(float max_grad, float extent) 
 {
     torch::Tensor grads = this->xyz_gradient_accum_ / this->denom_;
     grads.index_put_({grads.isnan()}, 0.0f);
-    
     this->densifyAndClone(grads, max_grad, extent);
     this->densifyAndSplit(grads, max_grad, extent);
+};
 
+void GaussianModel::prune(float min_opacity, float extent, int max_screen_size) 
+{
     torch::Tensor prune_mask = (this->getOpacityActivation() < min_opacity).squeeze();
     if (max_screen_size) {
         auto big_points_vs = this->max_radii2D_ > max_screen_size;
@@ -731,9 +736,8 @@ void GaussianModel::densifyAndPrune(
         prune_mask = torch::logical_or(torch::logical_or(prune_mask, big_points_vs), big_points_ws);
     }
     this->prunePoints(prune_mask);
-
     c10::cuda::CUDACachingAllocator::emptyCache(); // torch.cuda.empty_cache()
-}
+};
 
 void GaussianModel::addDensificationStats(
     torch::Tensor& viewspace_point_tensor,

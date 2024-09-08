@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -64,6 +66,8 @@
 
 using dmvio::GravityInitializer;
 
+
+
 namespace dso
 {
 
@@ -78,7 +82,10 @@ unsigned int ImmaturePoint::num_idepth=0;
 
 boost::mutex FrameShell::shellPoseMutex{};
 
-
+/**
+ * @brief Set variables to defaults
+ * 
+ */
 void FullSystem::setDefaults()
 {
 	int retstat =0;
@@ -179,6 +186,10 @@ void FullSystem::setDefaults()
 	framesBetweenKFsRest = 0.0f;
 }
 
+/**
+ * @brief Init the internal classes
+ * 
+ */
 void FullSystem::setClasses()
 {
 	memset(selectionMap, 0.0f, sizeof(float) * globalCalib.wG[0]*globalCalib.hG[0]);
@@ -241,6 +252,11 @@ FullSystem::FullSystem(bool linearizeOperationPassed,
 	mappingThread = boost::thread(&FullSystem::mappingLoop, this);
 }
 
+/**
+ * @brief Deletes the variables and classes
+ * 
+ * Sets variables to default values
+ */
 void FullSystem::fullReset()
 {
 	blockUntilMappingIsFinished();
@@ -331,6 +347,11 @@ void FullSystem::setOriginalCalib(const VecXf &originalCalib, int originalW, int
 {
 }
 
+/**
+ * @brief Set the gamma
+ * 
+ * @param BInv 
+ */
 void FullSystem::setGammaFunction(float* BInv)
 {
 	if(BInv==0) return;
@@ -683,15 +704,6 @@ void FullSystem::traceNewCoarse(FrameHessian* fh)
 			ph->traceOn(fh, KRKi, Kt, aff, &Hcalib, !setting_debugout_runquiet ); // trace the immature point
 		}
 	}
-
-//	printf("ADD: TRACE: %'d points. %'d (%.0f%%) good. %'d (%.0f%%) skip. %'d (%.0f%%) badcond. %'d (%.0f%%) oob. %'d (%.0f%%) out. %'d (%.0f%%) uninit.\n",
-//			trace_total,
-//			trace_good, 100*trace_good/(float)trace_total,
-//			trace_skip, 100*trace_skip/(float)trace_total,
-//			trace_badcondition, 100*trace_badcondition/(float)trace_total,
-//			trace_oob, 100*trace_oob/(float)trace_total,
-//			trace_out, 100*trace_out/(float)trace_total,
-//			trace_uninitialized, 100*trace_uninitialized/(float)trace_total);
 }
 
 /**
@@ -720,6 +732,16 @@ void FullSystem::activatePointsMT_Reductor(
 	delete tr;
 }
 
+/**
+ * @brief activatePointsMT variant for untracked points
+ * 
+ * @param optimized 
+ * @param toOptimize 
+ * @param min 
+ * @param max 
+ * @param stats 
+ * @param tid 
+ */
 void FullSystem::activatePointsMT_ReductorDense(
 		std::vector<ImmaturePointHessian*>* optimized,
 		std::vector<ImmaturePoint*>* toOptimize,
@@ -734,6 +756,15 @@ void FullSystem::activatePointsMT_ReductorDense(
 	delete tr;
 }
 
+/**
+ * @brief Optimize points variant for untracked points
+ * 
+ * @param toOptimize 
+ * @param min 
+ * @param max 
+ * @param stats 
+ * @param tid 
+ */
 void FullSystem::optimizeDensePointsMT_Reductor(
 		std::vector<ImmaturePointHessian*>* toOptimize,
 		int min, int max, Vec10* stats, int tid)
@@ -922,10 +953,11 @@ void FullSystem::activatePointsMT()
 				continue;
 			}
 
-			// ============== Add immature point to activation list if it meets conditions ===================
+			// ============== Add immature point to untracked and static activation list if it meets conditions ===================
 			// Determine if the point is far away enough from other points
 			// Points are only activated if it has good spacing compared to other active points
 			// once projected on the newest keyframe
+			// Conditions are different compared to tracked points
 			Vec3f ptp = KRKi * Vec3f(ph->u, ph->v, 1) + Kt*(0.5f*(ph->idepth_max+ph->idepth_min));
 			int u = ptp[0] / ptp[2] + 0.5f;
 			int v = ptp[1] / ptp[2] + 0.5f;
@@ -961,9 +993,6 @@ void FullSystem::activatePointsMT()
 		}
 	}
 
-
-//	printf("ACTIVATE: %d. (del %d, notReady %d, marg %d, good %d, marg-skip %d)\n",
-//			(int)toOptimize.size(), immature_deleted, immature_notReady, immature_needMarg, immature_want, immature_margskip);
 
 	std::vector<PointHessian*> optimized; optimized.resize(toOptimize.size());
 
@@ -1043,7 +1072,9 @@ void FullSystem::activatePointsMT()
 	{
 		ImmaturePoint* ph = toSetStatic[k];
 
+		// Get interpolated value (estimated depth) for static points
 		float avg_depth = ph->host->interp(ph->u,ph->v);
+		// Get depth values for untracked points
 		float current_im_depth = (ph->idepth_min + ph->idepth_max) / 2.0;
 		float percent_diff = abs((current_im_depth-avg_depth)/avg_depth);
 
@@ -1563,6 +1594,10 @@ void FullSystem::addActiveFrame(ImageAndExposure* image, int id, dmvio::IMUData*
 	}
 }
 
+/**
+ * @brief Clean up frames at close of system
+ * 
+ */
 void FullSystem::cleanUpFrames()
 {
 	removeOutliers();
@@ -1576,7 +1611,6 @@ void FullSystem::cleanUpFrames()
 			cleanFrame(fh);
 		}
 	}
-
 	shutDown = true;
 }
 
@@ -1794,6 +1828,10 @@ void FullSystem::mappingLoop()
 	printf("MAPPING FINISHED!\n");
 }
 
+/**
+ * @brief End thread
+ * 
+ */
 void FullSystem::blockUntilMappingIsFinished()
 {
 	boost::unique_lock<boost::mutex> lock(trackMapSyncMutex);
@@ -2057,15 +2095,20 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
         imuIntegration->finishKeyframeOperations(fh->shell->id);
     }
 
+	// Sends data to 3DGS system
 	if(globalSettings.setting_use3DGS){
 		if(frameHessians.size()>0 && PointHessian::instanceCounter>0){
 			GS::MappingOperation opr(&Hcalib, GS::MappingOperation::OprType::LocalMappingBA);
 
+			// Reserve memory
 			opr.reserveKeyFrames(frameHessians.size());
 			opr.reserveMapPoints(Point::pointInstantCounter);
 
-			for(FrameHessian* fh : frameHessians){
+			for(FrameHessian* fh : frameHessians){ // For all active frames
+				// Add frame data
 				opr.addKeyFrame(fh, firstPose);
+
+				// Add point data
 				for (PointHessian* pMP : fh->pointHessians){
 					if (!pMP->isRetrived()) {
 						pMP->setRetrived(true);
@@ -2086,10 +2129,10 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 				}
 			}
 
+			// Push operation to queue
 			pushMappingOperation(opr);
 		}
 	}
-	
 }
 
 
@@ -2274,12 +2317,22 @@ std::unordered_set<unsigned long> FullSystem::GetCurrentKeyFrameIds()
     return usulKeyFrameIds;
 }
 
+/**
+ * @brief Pushing operation for #DGS
+ * 
+ * @param opr 
+ */
 void FullSystem::pushMappingOperation(GS::MappingOperation opr)
 {
     std::unique_lock<boost::mutex> lock(GSMapMutex);
     this->mqMappingOperations.push(opr);
 }
 
+/**
+ * @brief Pops the mapping operation for 3DGS
+ * 
+ * @return GS::MappingOperation 
+ */
 GS::MappingOperation FullSystem::getAndPopMappingOperation()
 {
     std::unique_lock<boost::mutex> lock(GSMapMutex);
@@ -2288,12 +2341,22 @@ GS::MappingOperation FullSystem::getAndPopMappingOperation()
     return opr;
 }
 
+/**
+ * @brief Check if 3DGS operation exists
+ * 
+ * @return true 
+ * @return false 
+ */
 bool FullSystem::hasMappingOperation()
 {
     std::unique_lock<boost::mutex> lock(GSMapMutex);
     return !mqMappingOperations.empty();
 }
 
+/**
+ * @brief Clear the mapping operation queue for 3DGS
+ * 
+ */
 void FullSystem::clearMappingOperation()
 {
     std::unique_lock<boost::mutex> lock(GSMapMutex);

@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -145,15 +147,15 @@ struct FrameHessian
 	bool flaggedForMarginalization;
 
 
-	std::vector<PointHessian*> pointHessians;					// contains all ACTIVE points.
-	std::vector<PointHessian*> pointHessiansMarginalized;		// contains all MARGINALIZED points (= fully marginalized, usually because point went OOB.)
-	std::vector<PointHessian*> pointHessiansOut;				// contains all OUTLIER points (= discarded.).
-	std::vector<ImmaturePoint*> immaturePoints;					// contains all IMMATURE points (= discarded.).
-	std::vector<ImmaturePoint*> immaturePointsDense;			// contains all UNTRACKEDIMMATURE points.
-	std::vector<ImmaturePointHessian*> immatureHessians;			// contains all active UNTRACKEDIMMATURE points.
-	std::vector<ImmaturePointHessian*> immatureHessiansMarginalized;		// contains all MARGINALIZED UNTRACKEDIMMATURE points
-	std::vector<ImmaturePointHessian*> immatureHessiansOut;		// contains all MARGINALIZED UNTRACKEDIMMATURE points
-	std::vector<ImmaturePoint*> immaturePointsStatic;
+	std::vector<PointHessian*> pointHessians;							// contains all ACTIVE points.
+	std::vector<PointHessian*> pointHessiansMarginalized;				// contains all MARGINALIZED points (= fully marginalized, usually because point went OOB.)
+	std::vector<PointHessian*> pointHessiansOut;						// contains all OUTLIER points (= discarded.).
+	std::vector<ImmaturePoint*> immaturePoints;							// contains all IMMATURE points (= discarded.).
+	std::vector<ImmaturePoint*> immaturePointsDense;					// contains all UNTRACKEDIMMATURE points.
+	std::vector<ImmaturePointHessian*> immatureHessians;				// contains all active UNTRACKEDIMMATURE points.
+	std::vector<ImmaturePointHessian*> immatureHessiansMarginalized;	// contains all MARGINALIZED UNTRACKEDIMMATURE points
+	std::vector<ImmaturePointHessian*> immatureHessiansOut;				// contains all OUTLIER UNTRACKEDIMMATURE points
+	std::vector<ImmaturePoint*> immaturePointsStatic;					// contains all active STATIC points.
 
 	std::vector<float> coarseDepth;
 	std::vector<float> coarseU;
@@ -486,6 +488,12 @@ struct CalibHessian
 	}
 };
 
+/**
+ * @brief Base class for PointHessian, ImmaturePoint, and ImmaturePointTemporaryHessian
+ * 
+ * Store the basic information of a point
+ * 
+ */
 struct Point
 {
 	public: 
@@ -500,6 +508,7 @@ struct Point
 		bool colourValid;
 
 		float u,v;
+		int hostFrameID;
 
 		// Retrival flag, ever retrived by Gaussian Mapping
     	bool mbRetrived;
@@ -514,24 +523,17 @@ struct Point
 			pointInstantCounter--;
 		}
 
-		inline Eigen::Vector3f getColourRGB()
+		// Note that this function returns values in the float (0->1) range
+		inline Eigen::Vector3f getColourRGBfloat()
 		{
 			Eigen::Vector3f outColour = Eigen::Vector3f::Zero();
-			if(colourValid){
-				float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
-				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-					tmpR = (colour3[i][0]+i*tmpR)/(i+1);
-					tmpG = (colour3[i][1]+i*tmpG)/(i+1);
-					tmpB = (colour3[i][2]+i*tmpB)/(i+1);
-				}
-				outColour[0] = tmpR; outColour[1] = tmpG; outColour[2] = tmpB;
-			} else{
-				float tmpI = 0.0f;
-				for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
-					tmpI = (color[i]+i*tmpI)/(i+1);
-				}
-				outColour[0] = tmpI; outColour[1] = tmpI; outColour[2] = tmpI;
+			float tmpR = 0.0f; float tmpG = 0.0f; float tmpB = 0.0f;
+			for(unsigned char i = 0; i < MAX_RES_PER_POINT; i++){
+				tmpR = (colour3[i][0]+i*tmpR)/(i+1);
+				tmpG = (colour3[i][1]+i*tmpG)/(i+1);
+				tmpB = (colour3[i][2]+i*tmpB)/(i+1);
 			}
+			outColour[0] = tmpR; outColour[1] = tmpG; outColour[2] = tmpB;
 
 			return outColour;
 		}

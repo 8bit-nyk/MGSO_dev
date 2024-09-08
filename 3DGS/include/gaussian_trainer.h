@@ -9,9 +9,11 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
+
+
 
 #pragma once
 
@@ -35,6 +37,7 @@
 #include "gaussian_renderer.h"
 
 
+
 class GaussianTrainer
 {
 public:
@@ -52,5 +55,4 @@ public:
         GaussianScene& scene,
         GaussianPipelineParams& pipe,
         torch::Tensor& background);
-
 };

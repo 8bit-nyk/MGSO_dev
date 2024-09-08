@@ -1,26 +1,32 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
+
+
 
 #pragma once
 
 #include <vector>
 
 #include <torch/torch.h>
+
+
 
 namespace loss_utils
 {
@@ -30,16 +36,11 @@ inline torch::Tensor l1_loss(const torch::Tensor &network_output, const torch::T
     return torch::abs(network_output - gt).mean();
 }
 
-inline torch::Tensor psnr(const torch::Tensor &img1, const torch::Tensor &img2)
-{
-    auto mse = torch::pow(img1 - img2, 2).mean();
-    return 10.0f * torch::log10(1.0f / mse);
-}
-
 inline torch::Tensor psnr_gaussian_splatting(const torch::Tensor &img1, const torch::Tensor &img2)
 {
-    auto mse = torch::pow(img1 - img2, 2).view({img1.size(0) , -1}).mean(1, /*keepdim=*/true);
-    return 20.0f * torch::log10(1.0f / torch::sqrt(mse)).mean();
+    torch::Tensor squared_diff = (img1 - img2).pow(2);
+    torch::Tensor mse_val = squared_diff.view({img1.size(0), -1}).mean(1, true);
+    return (20.f * torch::log10(1.0 / mse_val.sqrt())).mean();
 }
 
 inline torch::Tensor gaussian(

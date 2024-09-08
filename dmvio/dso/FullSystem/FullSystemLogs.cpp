@@ -1,7 +1,9 @@
 /**
 * This file is part of DSO, written by Jakob Engel.
 * It has been modified by Lukas von Stumberg for the inclusion in DM-VIO (http://vision.in.tum.de/dm-vio).
+* It has been modified by Yan Song Hu for the inclusion in GSO.
 *
+* Copyright 2024 Yan Song Hu
 * Copyright 2022 Lukas von Stumberg <lukas dot stumberg at tum dot de>
 * Copyright 2016 Technical University of Munich and Intel.
 * Developed by Jakob Engel <engelj at in dot tum dot de>,
@@ -473,8 +475,8 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
 		// Convert from CV frame to graphics frame
 		Sophus::SO3d camToColMap = camToFirst.so3();
 		Eigen::Matrix<double, 3, 3> R_cv = camToColMap.matrix().transpose();
-		R_cv = R_cv*Eigen::DiagonalMatrix<double, 3>(1, -1, -1);
-		Eigen::Matrix<double, 3, 1> T_o(camToFirst.translation().x(), -camToFirst.translation().y(), -camToFirst.translation().z());
+		R_cv = R_cv*Eigen::DiagonalMatrix<double, 3>(1, 1, 1);
+		Eigen::Matrix<double, 3, 1> T_o(camToFirst.translation().x(), camToFirst.translation().y(), camToFirst.translation().z());
 
 		// T_w = -R_c^t * T_c
 		Sophus::SO3d camToColMap_final = Sophus::SO3d(R_cv);
@@ -573,7 +575,7 @@ void FullSystem::printPCCol(std::string file)
 
 		if(itr->first>itr_max)itr_max=itr->first;
 
-		myfile << itr->first << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		myfile << itr->first << " " << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << 
 		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
 	} 
 
@@ -584,7 +586,7 @@ void FullSystem::printPCCol(std::string file)
 
 		PC_output tmp_PC = *itr2;
 
-		myfile << itr_max << " " << tmp_PC.x << " " << -tmp_PC.y << " " << -tmp_PC.z << 
+		myfile << itr_max << " " << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << 
 		" " << +tmp_PC.b << " " << +tmp_PC.g << " " << +tmp_PC.r << " -1 0 0" << "\n";
 	} 
 

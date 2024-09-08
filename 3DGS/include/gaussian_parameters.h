@@ -9,14 +9,18 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
+
+
 
 #pragma once
 
 #include <string>
 #include <filesystem>
+
+
 
 class GaussianModelParams
 {
@@ -43,6 +47,7 @@ public:
     bool eval_;
 };
 
+
 class GaussianPipelineParams
 {
 public:
@@ -54,6 +59,7 @@ public:
     bool convert_SHs_;
     bool compute_cov3D_;
 };
+
 
 class GaussianOptimizationParams
 {
@@ -70,7 +76,10 @@ public:
         float rotation_lr = 0.001f,
         float percent_dense = 0.01f,
         float lambda_dssim = 0.2f,
+        float lambda_isoreg = 1.0f,
+        float visibility_threshold = 0.99f,
         int densification_interval = 100,
+        int pruning_interval = 100,
         int opacity_reset_interval = 3000,
         int densify_from_iter = 500,
         int densify_until_iter = 15'000,
@@ -88,7 +97,10 @@ public:
     float rotation_lr_;
     float percent_dense_;
     float lambda_dssim_;
+    float lambda_isoreg_;
+    float visibility_threshold_;
     int densification_interval_;
+    int pruning_interval_;
     int opacity_reset_interval_;
     int densify_from_iter_;
     int densify_until_iter_;

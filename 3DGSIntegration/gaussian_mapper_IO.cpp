@@ -1,19 +1,21 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
 
 
@@ -48,7 +50,7 @@ cv::Mat GaussianMapper::renderFromPose(
         throw std::runtime_error("[GaussianMapper::renderFromPose]KeyFrame Camera not found!");
     }
 
-    std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> render_pkg;
+    std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> render_pkg;
     {
         std::unique_lock<std::mutex> lock_render(mutex_render_);
         // Render
@@ -135,7 +137,6 @@ void GaussianMapper::renderAndRecordKeyframe(
     auto gt_image = pkf->original_image_;
 
     dssim = loss_utils::ssim(masked_image, gt_image, device_type_).item().toFloat();
-    psnr = loss_utils::psnr(masked_image, gt_image).item().toFloat();
     psnr_gs = loss_utils::psnr_gaussian_splatting(masked_image, gt_image).item().toFloat();
 
     recordKeyframeRendered(masked_image, gt_image, pkf->fid_, result_img_dir, result_gt_dir, result_loss_dir, name_suffix);    
@@ -169,24 +170,34 @@ void GaussianMapper::renderAndRecordAllKeyframes(
     std::ofstream out_dssim(dssim_path);
     out_dssim << "##[Gaussian Mapper]keyframe id, dssim" << std::endl;
 
-    std::filesystem::path psnr_path = result_dir / "psnr.txt";
-    std::ofstream out_psnr(psnr_path);
-    out_psnr << "##[Gaussian Mapper]keyframe id, psnr" << std::endl;
-
-    std::filesystem::path psnr_gs_path = result_dir / "psnr_gaussian_splatting.txt";
+    std::filesystem::path psnr_gs_path = result_dir / "psnr.txt";
     std::ofstream out_psnr_gs(psnr_gs_path);
-    out_psnr_gs << "##[Gaussian Mapper]keyframe id, psnr_gaussian_splatting" << std::endl;
+    out_psnr_gs << "##[Gaussian Mapper]keyframe id, psnr" << std::endl;
 
-    std::size_t nkfs = scene_->keyframes().size();
-    auto kfit = scene_->keyframes().begin();
     float dssim, psnr, psnr_gs;
     double render_time;
+
+    std::size_t nkfs = scene_->keyframes_deleted_.size();
+    auto kfit = scene_->keyframes_deleted_.begin();
+
     for (std::size_t i = 0; i < nkfs; ++i) {
         renderAndRecordKeyframe((*kfit).second, dssim, psnr, psnr_gs, render_time, image_dir, image_gt_dir, image_loss_dir);
         out_time << (*kfit).first << " " << std::fixed << std::setprecision(8) << render_time << std::endl;
 
         out_dssim   << (*kfit).first << " " << std::fixed << std::setprecision(10) << dssim   << std::endl;
-        out_psnr    << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr    << std::endl;
+        out_psnr_gs << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr_gs << std::endl;
+
+        ++kfit;
+    }
+
+    nkfs = scene_->keyframes().size();
+    kfit = scene_->keyframes().begin();
+
+    for (std::size_t i = 0; i < nkfs; ++i) {
+        renderAndRecordKeyframe((*kfit).second, dssim, psnr, psnr_gs, render_time, image_dir, image_gt_dir, image_loss_dir);
+        out_time << (*kfit).first << " " << std::fixed << std::setprecision(8) << render_time << std::endl;
+
+        out_dssim   << (*kfit).first << " " << std::fixed << std::setprecision(10) << dssim   << std::endl;
         out_psnr_gs << (*kfit).first << " " << std::fixed << std::setprecision(10) << psnr_gs << std::endl;
 
         ++kfit;
@@ -305,6 +316,12 @@ void GaussianMapper::writeKeyframeUsedTimes(std::filesystem::path result_dir, st
             out_stream << used_times_it.first << " "
                     << used_times_it.second << " "
                     << scene_->keyframes().at(used_times_it.first)->remaining_times_of_use_
+                    << "\n";
+        }
+        if (scene_->keyframes_deleted_.count(used_times_it.first)>0){
+            out_stream << used_times_it.first << " "
+                    << used_times_it.second << " "
+                    << scene_->keyframes_deleted_.at(used_times_it.first)->remaining_times_of_use_
                     << "\n";
         }
     }

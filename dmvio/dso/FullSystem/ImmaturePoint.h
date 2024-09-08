@@ -174,6 +174,7 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 
 			u = rawpoint->u;
 			v = rawpoint->v;
+			hostFrameID = rawpoint->hostFrameID;
 
 			host = rawpoint->host;
 
@@ -184,11 +185,12 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		
 			if(rawpoint->colourValid){
 				colourValid = true;
-				for(int i = 0; i < PATTERNNUM; i++){
-						colour3[i] = rawpoint->colour3[i];
-				}
 			}else{
 				colourValid = false;
+			}
+			
+			for(int i = 0; i < PATTERNNUM; i++){
+				colour3[i] = rawpoint->colour3[i];
 			}
 		}
 

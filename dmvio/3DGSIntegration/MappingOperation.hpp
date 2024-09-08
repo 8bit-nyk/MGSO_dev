@@ -1,3 +1,24 @@
+/**
+* This file is part of GSO, written by  Yan Song Hu.
+*
+* Copyright 2024 Yan Song Hu
+*
+* GSO is free software: you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation, either version 3 of the License, or
+* (at your option) any later version.
+*
+* GSO is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with GSO. If not, see <http://www.gnu.org/licenses/>.
+*/
+
+
+
 #pragma once
 
 #include "Eigen/Core"
@@ -110,13 +131,18 @@ namespace GS
             std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]));
             std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]));
 
-            Eigen::Vector3f color = p->getColourRGB();
+            Eigen::Vector3f color = p->getColourRGBfloat();
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[0]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[1]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[2]);
+
+            std::get<2>(mvAssociatedMapPoints).emplace_back(p->u);
+            std::get<3>(mvAssociatedMapPoints).emplace_back(p->v);
+            std::get<4>(mvAssociatedMapPoints).emplace_back(p->hostFrameID);
         }
 
-        std::tuple<std::vector<float/*pos*/>, std::vector<float/*color*/>>&
+        std::tuple<std::vector<float/*pos*/>, std::vector<float/*color*/>, 
+                std::vector<float/*u*/>, std::vector<float/*v*/>, std::vector<int/*hostFrameID*/>>&
         associatedMapPoints() { return mvAssociatedMapPoints; }
 
     public:
@@ -130,7 +156,10 @@ namespace GS
     protected:
         // Data
         std::tuple<std::vector<float/*pos*/>,
-                std::vector<float/*color*/>> mvAssociatedMapPoints;
+                std::vector<float/*color*/>,
+                std::vector<float/*u*/>,
+                std::vector<float/*v*/>,
+                std::vector<int/*hostFrameID*/>> mvAssociatedMapPoints;;
 
         std::vector<std::tuple<
             unsigned long /*Id*/,

@@ -9,11 +9,15 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
 
+
+
 #include "3DGS/include/gaussian_parameters.h"
+
+
 
 GaussianModelParams::GaussianModelParams(
     std::filesystem::path source_path,
@@ -59,7 +63,10 @@ GaussianOptimizationParams::GaussianOptimizationParams(
     float rotation_lr,
     float percent_dense,
     float lambda_dssim,
+    float lambda_isoreg,
+    float visibility_threshold,
     int densification_interval,
+    int pruning_interval,
     int opacity_reset_interval,
     int densify_from_iter,
     int densify_until_iter,
@@ -75,7 +82,10 @@ GaussianOptimizationParams::GaussianOptimizationParams(
       rotation_lr_(rotation_lr),
       percent_dense_(percent_dense),
       lambda_dssim_(lambda_dssim),
+      lambda_isoreg_(lambda_isoreg),
+      visibility_threshold_(visibility_threshold),
       densification_interval_(densification_interval),
+      pruning_interval_(pruning_interval),
       opacity_reset_interval_(opacity_reset_interval),
       densify_from_iter_(densify_from_iter),
       densify_until_iter_(densify_until_iter),

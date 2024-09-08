@@ -1,19 +1,21 @@
 /**
- * This file is part of Photo-SLAM
+ * This file is part of GSO
  *
- * Copyright (C) 2023-2024 Longwei Li and Hui Cheng, Sun Yat-sen University.
- * Copyright (C) 2023-2024 Huajian Huang and Sai-Kit Yeung, Hong Kong University of Science and Technology.
- *
- * Photo-SLAM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * Copyright (C) 2024-2025 Yan Song Hu, University of Waterloo.
+ * 
+ * GSO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * Photo-SLAM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+ * GSO is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
  * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License along with Photo-SLAM.
  * If not, see <http://www.gnu.org/licenses/>.
+ * 
+ * This work is modified from the original work of Photo-SLAM by Longwei Li, Hui Cheng, Huajian Huang, and Sai-Kit Yeung
+ * This work is a derivative work of gaussian-splatting by Inria and the Max Planck Institut for Informatik (MPII)
  */
 
 
@@ -117,6 +119,7 @@ void ImGuiViewer::readConfigFromFile(std::filesystem::path cfg_path)
     rotation_lr_ = pGausMapper_->rotationLearningRate();
     percent_dense_ = pGausMapper_->percentDense();
     lambda_dssim_ = pGausMapper_->lambdaDssim();
+    lambda_isoreg_ = pGausMapper_->lambdaIsoReg();
     opacity_reset_interval_ = pGausMapper_->opacityResetInterval();
     densify_grad_th_ = pGausMapper_->densifyGradThreshold();
     densify_interval_ = pGausMapper_->densifyInterval();
@@ -379,6 +382,7 @@ void ImGuiViewer::run()
         rotation_lr_ = params_in.rotation_lr;
         percent_dense_ = params_in.percent_dense;
         lambda_dssim_ = params_in.lambda_dssim;
+        lambda_isoreg_ = params_in.lambda_isoreg;
         opacity_reset_interval_ = params_in.opacity_reset_interval;
         densify_grad_th_ = params_in.densify_grad_th;
         densify_interval_ = params_in.densify_interval;
@@ -424,6 +428,7 @@ void ImGuiViewer::run()
                 ImGui::SliderFloat("Rotation l.r.", &rotation_lr_, 0.0001f, 0.0100f, "%.5f");
                 ImGui::SliderFloat("Percent dense", &percent_dense_, 0.001f, 0.100f, "%.3f");
                 ImGui::SliderFloat("Lambda dssim", &lambda_dssim_, 0.01f, 0.40f, "%.2f");
+                ImGui::SliderFloat("Lambda IsoReg", &lambda_isoreg_, 0.01f, 10.0f, "%.2f");
                 ImGui::SliderInt("Opacity reset", &opacity_reset_interval_, 0, 6000);
                 ImGui::SliderFloat("Densify grad th.", &densify_grad_th_, 0.0001f, 0.0020f, "%.5f");
                 ImGui::SliderInt("Densify int.", &densify_interval_, 1, 400);
@@ -441,6 +446,7 @@ void ImGuiViewer::run()
         params_out.rotation_lr = rotation_lr_;
         params_out.percent_dense = percent_dense_;
         params_out.lambda_dssim = lambda_dssim_;
+        params_out.lambda_isoreg = lambda_isoreg_;
         params_out.opacity_reset_interval = opacity_reset_interval_;
         params_out.densify_grad_th = densify_grad_th_;
         params_out.densify_interval = densify_interval_;

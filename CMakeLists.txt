@@ -242,7 +242,6 @@ add_library(gaussian_mapper SHARED
 		3DGS/include/tensor_utils.h
 		3DGS/include/camera.h
 		3DGS/include/point_cloud.h
-		3DGS/include/point2d.h
 		3DGS/include/point3d.h
 		3DGS/include/types.h
 		3DGS/src/gaussian_keyframe.cpp

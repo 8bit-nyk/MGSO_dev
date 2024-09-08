@@ -9,8 +9,8 @@
  * For inquiries contact  george.drettakis@inria.fr
  * 
  * This file is Derivative Works of Gaussian Splatting,
- * created by Longwei Li, Huajian Huang, Hui Cheng and Sai-Kit Yeung in 2023,
- * as part of Photo-SLAM.
+ * created by Yan Song Hu in 2024,
+ * as part of GSO.
  */
 
 
@@ -82,7 +82,8 @@ public:
         const float spatial_lr_scale);
 
     void increasePcd(std::vector<float> points, std::vector<float> colors, const int iteration);
-    void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, const int iteration);
+    void increasePcd(torch::Tensor& new_point_cloud, torch::Tensor& new_colors, torch::Tensor& new_opacities, const int iteration);
+    void increasePcdOpacFilter(std::vector<float> points, std::vector<float> colors, torch::Tensor cumlative_opacities, float visibility_threshold, const int iteration);
 
     void trainingSetup(const GaussianOptimizationParams& training_args);
     float updateLearningRate(int step);
@@ -117,8 +118,10 @@ public:
         float grad_threshold,
         float scene_extent);
 
-    void densifyAndPrune(
+    void densify(
         float max_grad,
+        float extent);
+    void prune(
         float min_opacity,
         float extent,
         int max_screen_size);
@@ -126,8 +129,6 @@ public:
     void addDensificationStats(
         torch::Tensor& viewspace_point_tensor,
         torch::Tensor& update_filter);
-
-// void increasePointsIterationsOfExistence(const int i = 1);
 
     void loadPly(std::filesystem::path ply_path);
     void savePly(std::filesystem::path result_path);
@@ -154,6 +155,7 @@ public:
     torch::Tensor denom_;
     torch::Tensor exist_since_iter_;
 
+    // Varaibles for the optimizer
     std::vector<torch::Tensor> Tensor_vec_xyz_,
                                Tensor_vec_feature_dc_,
                                Tensor_vec_feature_rest_,
