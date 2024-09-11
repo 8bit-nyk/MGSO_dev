@@ -323,10 +323,12 @@ void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWr
 
     // Output results
 #ifdef COLMAP
-    fullSystem->printResultCol(imuSettings.resultsPrefix + "imagesFull.txt", false, false, true);
-    fullSystem->printResultCol(imuSettings.resultsPrefix + "images.txt", true, false, false);
-    fullSystem->printResultCol(imuSettings.resultsPrefix + "imagesScaled.txt", false, true, true);
-    if (globalSettings.setting_outputPC) fullSystem->printPCCol(imuSettings.resultsPrefix + "points3D.txt");
+    std::string output_path = "./3DGS_Output/" + imuSettings.resultsPrefix+"/";
+
+    fullSystem->printResultCol(output_path + "imagesFull.txt", false, false, true);
+    fullSystem->printResultCol(output_path+ "images.txt", true, false, false);
+    fullSystem->printResultCol(output_path+ "imagesScaled.txt", false, true, true);
+    if (globalSettings.setting_outputPC) fullSystem->printPCCol(output_path + "points3D.txt");
 #else
     fullSystem->printResult(imuSettings.resultsPrefix + "result.txt", false, false, true);
     fullSystem->printResult(imuSettings.resultsPrefix + "resultKFs.txt", true, false, false);

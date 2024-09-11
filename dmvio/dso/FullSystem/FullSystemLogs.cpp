@@ -447,13 +447,20 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
 	boost::unique_lock<boost::mutex> crlock(shellPoseMutex);
 	std::ofstream myfile;
 	myfile.open (file.c_str());
-	myfile << std::setprecision(6);
-
+	int countme=0;
 	for(FrameShell* s : allFrameHistory)
 	{
 		if(!s->poseValid) continue;
 
-		if(onlyLogKFPoses && s->marginalizedAt == s->id) continue;
+		if(onlyLogKFPoses){
+			countme+=1;
+			if (countme==5){
+				countme=0;
+			}else{
+				continue;
+
+			}
+		}
 
         // firstPose is transformFirstToWorld. We actually want camToFirst here ->
         Sophus::SE3d camToWorld = s->camToWorld;
