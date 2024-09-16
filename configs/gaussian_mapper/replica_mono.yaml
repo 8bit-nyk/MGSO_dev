@@ -66,8 +66,8 @@ Optimization.rotation_lr: 0.001 #0.001
 Optimization.percent_dense: 0.01
 Optimization.lambda_dssim: 0.2
 Optimization.lambda_isoreg: 0
-Optimization.densification_interval: 1024
-Optimization.pruning_interval: 1024
+Optimization.densification_interval: 1000
+Optimization.pruning_interval: 1000
 Optimization.opacity_reset_interval: 0  # 0:never, 1:always, others:periodically
 Optimization.visibility_threshold: 1.0
 Optimization.prune_big_point_after_iter: 30000

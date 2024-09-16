@@ -2102,7 +2102,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 
 			// Reserve memory
 			opr.reserveKeyFrames(frameHessians.size());
-			opr.reserveMapPoints(Point::pointInstantCounter);
+			opr.reserveMapPoints(Point::pointInstantCounter+PointHessian::instanceCounter);
 
 			for(FrameHessian* fh : frameHessians){ // For all active frames
 				// Add frame data
@@ -2112,6 +2112,7 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 				for (PointHessian* pMP : fh->pointHessians){
 					if (!pMP->isRetrived()) {
 						pMP->setRetrived(true);
+						opr.addMapPoint(pMP, fh->shell->camToWorld);
 						opr.addMapPoint(pMP, fh->shell->camToWorld);
 					}
 				}

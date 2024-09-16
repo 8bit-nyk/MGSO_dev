@@ -127,9 +127,9 @@ namespace GS
             Eigen::Vector3d pt = p->getWorldPosition(1 / Hcalib->fxl(), 1 / Hcalib->fyl(), 
 								-Hcalib->cxl() / Hcalib->fxl(), -Hcalib->cyl() / Hcalib->fyl(), 
 								fPcamToWorld);
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[0]));
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]));
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]));
+            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[0]*(1+float(50-(rand() % 100)) / 5000)));
+            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]*(1+float(50-(rand() % 100)) / 5000)));
+            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]*(1+float(50-(rand() % 100)) / 5000)));
 
             Eigen::Vector3f color = p->getColourRGBfloat();
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[0]);
