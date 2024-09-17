@@ -112,6 +112,7 @@ struct GlobalSettings{
 
     float setting_desiredImmatureDensity = 1500; // immature points per frame
     float setting_desiredImmatureDenseDensity = 1500; // Untracked immature points per frame
+    float setting_desiredImmatureStaticDensity = 1500;
     float setting_desiredPointDensity = 2000; // aimed total points in the active window.
     float setting_minPointsRemaining = 0.05;  // marg a frame if less than X% points remain.
     float setting_maxLogAffFacInWindow = 0.7; // marg a frame if factor between intensities to current frame is larger than 1/X or X.
@@ -176,6 +177,7 @@ struct GlobalSettings{
     float setting_minGradHistAdd = 0.25;
     float setting_minGradHistCutDense = 0.9;
     float setting_minGradHistAddDense = 0.025;
+    float setting_staticThreshold = 0.1;
     float setting_GradHistCorrect = 0.015625;
     float setting_gradDownweightPerLevel = 0.75;
     bool  setting_selectDirectionDistribution = true;
@@ -189,6 +191,7 @@ struct GlobalSettings{
     float setting_minTraceQualityStatic = 1.5;
     float setting_MinActDistDense = 8;
     float setting_MinActDistStatic = 32;
+    float setting_MinActDistDenseToTracked = 0.5;
     float setting_energyOutlierMultiple = 0.01;
     float setting_minTraceLength = 8;
     int setting_minTraceTestRadius = 2;
@@ -242,6 +245,7 @@ struct GlobalSettings{
     bool setting_fullResetRequested = false;
 
     int setting_sparsityFactor = 5;	// not actually a setting, only some legacy stuff for coarse initializer.
+    int setting_staticSparsityFactor = 5;
 
 #ifdef GRAPHICAL_DEBUG
     bool global_Pause = false;

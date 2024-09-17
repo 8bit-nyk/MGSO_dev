@@ -146,6 +146,8 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		enum imStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
 		bool status;
 
+		static int instanceCounter;
+
 		int wG0;
 		int hG0;
 
@@ -156,6 +158,8 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr, int num_res): 
 			ImmaturePointTemporaryHessian{num_res}, status{INACTIVE}, Point()
 		{
+			instanceCounter++;
+
 			lastEnergy = tr->lastEnergy;
 			lastHdd = tr->lastHdd;
 			lastbd = tr->lastbd;
@@ -192,6 +196,10 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 			for(int i = 0; i < PATTERNNUM; i++){
 				colour3[i] = rawpoint->colour3[i];
 			}
+		}
+
+		inline ~ImmaturePointHessian(){
+			instanceCounter--;
 		}
 
 		inline bool isOOB(const std::vector<FrameHessian*>& toKeep, const std::vector<FrameHessian*>& toMarg,

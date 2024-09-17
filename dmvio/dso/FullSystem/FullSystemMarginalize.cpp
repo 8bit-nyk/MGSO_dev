@@ -287,7 +287,7 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 				allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
 			}
 
-			for(ImmaturePoint* im : frame->immaturePointsStatic){	
+			for(ImmaturePoint* im : frame->HessiansStatic){	
 				allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
 			}
 		}
@@ -337,7 +337,7 @@ void FullSystem::cleanFrame(FrameHessian* frame)
 			allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
 		}
 
-		for(ImmaturePoint* im : frame->immaturePointsStatic){	
+		for(ImmaturePoint* im : frame->HessiansStatic){	
 			allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
 		}
 	}

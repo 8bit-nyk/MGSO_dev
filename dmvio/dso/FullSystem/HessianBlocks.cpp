@@ -147,22 +147,28 @@ void FrameHessian::release()
 	for(unsigned int i=0;i<pointHessians.size();i++) delete pointHessians[i];
 	for(unsigned int i=0;i<pointHessiansMarginalized.size();i++) delete pointHessiansMarginalized[i];
 	for(unsigned int i=0;i<pointHessiansOut.size();i++) delete pointHessiansOut[i];
+	
 	for(unsigned int i=0;i<immaturePoints.size();i++) delete immaturePoints[i];
 	for(unsigned int i=0;i<immaturePointsDense.size();i++) delete immaturePointsDense[i];
+	for(unsigned int i=0;i<immaturePointsStatic.size();i++) delete immaturePointsStatic[i];
+
 	for(unsigned int i=0;i<immatureHessians.size();i++) delete immatureHessians[i];
 	for(unsigned int i=0;i<immatureHessiansMarginalized.size();i++) delete immatureHessiansMarginalized[i];
 	for(unsigned int i=0;i<immatureHessiansOut.size();i++) delete immatureHessiansOut[i];
-	for(unsigned int i=0;i<immaturePointsStatic.size();i++) delete immaturePointsStatic[i];
+	for(unsigned int i=0;i<HessiansStatic.size();i++) delete HessiansStatic[i];
 
 	pointHessians.clear();
 	pointHessiansMarginalized.clear();
 	pointHessiansOut.clear();
+
 	immaturePoints.clear();
 	immaturePointsDense.clear();
+	immaturePointsStatic.clear();
+
 	immatureHessians.clear();
 	immatureHessiansMarginalized.clear();
 	immatureHessiansOut.clear();
-	immaturePointsStatic.clear();
+	HessiansStatic.clear();
 }
 
 

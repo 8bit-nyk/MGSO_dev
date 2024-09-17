@@ -150,12 +150,16 @@ struct FrameHessian
 	std::vector<PointHessian*> pointHessians;							// contains all ACTIVE points.
 	std::vector<PointHessian*> pointHessiansMarginalized;				// contains all MARGINALIZED points (= fully marginalized, usually because point went OOB.)
 	std::vector<PointHessian*> pointHessiansOut;						// contains all OUTLIER points (= discarded.).
+	
 	std::vector<ImmaturePoint*> immaturePoints;							// contains all IMMATURE points (= discarded.).
 	std::vector<ImmaturePoint*> immaturePointsDense;					// contains all UNTRACKEDIMMATURE points.
+	std::vector<ImmaturePoint*> immaturePointsStatic;					// contains all STATICIMMATURE points.
+
 	std::vector<ImmaturePointHessian*> immatureHessians;				// contains all active UNTRACKEDIMMATURE points.
 	std::vector<ImmaturePointHessian*> immatureHessiansMarginalized;	// contains all MARGINALIZED UNTRACKEDIMMATURE points
 	std::vector<ImmaturePointHessian*> immatureHessiansOut;				// contains all OUTLIER UNTRACKEDIMMATURE points
-	std::vector<ImmaturePoint*> immaturePointsStatic;					// contains all active STATIC points.
+
+	std::vector<ImmaturePoint*> HessiansStatic;					// contains all STATICIMMATURE points.
 
 	std::vector<float> coarseDepth;
 	std::vector<float> coarseU;

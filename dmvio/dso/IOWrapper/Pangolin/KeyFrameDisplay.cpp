@@ -112,13 +112,14 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 	// add all traces, inlier and outlier points.
 	int npoints = 	fh->immaturePoints.size() +
 					fh->immaturePointsDense.size() +
+					fh->immaturePointsStatic.size() +
 					fh->pointHessians.size() +
 					fh->pointHessiansMarginalized.size() +
 					fh->pointHessiansOut.size() + 
 					fh->immatureHessians.size() +
 					fh->immatureHessiansMarginalized.size() + 
 					fh->immatureHessiansOut.size() +
-					fh->immaturePointsStatic.size();
+					fh->HessiansStatic.size();
 
 	if(numSparseBufferSize < npoints)
 	{
@@ -181,6 +182,34 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		pc[numSparsePoints].immature_trace = p->lastTracePixelInterval;
 		pc[numSparsePoints].numGoodRes = 1;
 		pc[numSparsePoints].status = 4;
+		pc[numSparsePoints].secondaryStatus = p->lastTraceStatus;
+
+		numSparsePoints++;
+	}
+
+	for(ImmaturePoint* p : fh->immaturePointsStatic)
+	{
+		for(int i=0;i<PATTERNNUM;i++){
+			pc[numSparsePoints].color[i] = p->color[i];
+			if(p->colourValid){
+				pc[numSparsePoints].colourValid = true;
+				pc[numSparsePoints].color_b[i] = 255.0f*p->colour3[i][0];
+				pc[numSparsePoints].color_g[i] = 255.0f*p->colour3[i][1];
+				pc[numSparsePoints].color_r[i] = 255.0f*p->colour3[i][2];
+			} else {
+				pc[numSparsePoints].colourValid = false;
+			}
+		}
+
+		pc[numSparsePoints].u = p->u;
+		pc[numSparsePoints].v = p->v;
+		pc[numSparsePoints].idepth = (p->idepth_max+p->idepth_min)*0.5f;
+		pc[numSparsePoints].idepth_hessian = 1000;
+		pc[numSparsePoints].relObsBaseline = 0;
+		pc[numSparsePoints].immature_quality = p->quality;
+		pc[numSparsePoints].immature_trace = p->lastTracePixelInterval;
+		pc[numSparsePoints].numGoodRes = 1;
+		pc[numSparsePoints].status = 9;
 		pc[numSparsePoints].secondaryStatus = p->lastTraceStatus;
 
 		numSparsePoints++;
@@ -354,7 +383,7 @@ void KeyFrameDisplay::setFromKF(FrameHessian* fh, CalibHessian* HCalib)
 		numSparsePoints++;
 	}
 
-	for(ImmaturePoint* p : fh->immaturePointsStatic)
+	for(ImmaturePoint* p : fh->HessiansStatic)
 	{
 		for(int i=0;i<PATTERNNUM;i++){
 			pc[numSparsePoints].color[i] = p->color[i];
@@ -441,7 +470,7 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 		 */
 
 		if(my_displayMode==1 && (originalInputSparse[i].status == 0 || originalInputSparse[i].status== 4)) continue;
-		if(my_displayMode==2 && originalInputSparse[i].status != 0 && originalInputSparse[i].status!= 4) continue;
+		if(my_displayMode==2 && originalInputSparse[i].status != 0 && originalInputSparse[i].status!= 4 && originalInputSparse[i].status!= 9) continue;
 		if(my_displayMode==3 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2) continue;
 		if(my_displayMode==4 && originalInputSparse[i].status != 1 && originalInputSparse[i].status!= 2 
 			&& originalInputSparse[i].status!= 5 && originalInputSparse[i].status!= 6 && originalInputSparse[i].status!= 8) continue;
@@ -539,12 +568,19 @@ bool KeyFrameDisplay::refreshPC(bool canRefresh, float scaledTH, float absTH, in
 					tmpColorBuffer[vertexBufferNumPoints][1] = 0;
 					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
 				}
-				else if(originalInputSparse[i].status==8) // Untracked Immature Hessian Outlier
+				else if(originalInputSparse[i].status==8) // Static Hessian
 				{
 					// teal
 					tmpColorBuffer[vertexBufferNumPoints][0] = (51*3 + (color_intensity/5)*2)*(1/4);
 					tmpColorBuffer[vertexBufferNumPoints][1] = (51*3 + (color_intensity/5)*2)*(3/4);
 					tmpColorBuffer[vertexBufferNumPoints][2] = (51*3 + (color_intensity/5)*2)*(3/4);
+				}
+				else if(originalInputSparse[i].status==9) // Static Immature Point
+				{
+					// cyan
+					tmpColorBuffer[vertexBufferNumPoints][0] = 0;
+					tmpColorBuffer[vertexBufferNumPoints][1] = 51*3 + (color_intensity/5)*2;
+					tmpColorBuffer[vertexBufferNumPoints][2] = 51*3 + (color_intensity/5)*2;
 				}
 				else
 				{

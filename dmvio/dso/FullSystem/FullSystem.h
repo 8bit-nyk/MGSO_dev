@@ -349,6 +349,7 @@ private:
 	// ================== for Pixel Select ===============
 	float* selectionMap;
 	float* selectionMapDense;
+	bool* selectionMapStatic;
 	std::unique_ptr<PixelSelector> pixelSelector;
 	std::unique_ptr<PixelSelector> pixelSelectorDense;
 	std::unique_ptr<CoarseDistanceMap> coarseDistanceMap;

@@ -121,16 +121,22 @@ namespace GS
             }
         }
 
-        void addMapPoint(dso::Point* p, Sophus::SE3d fPcamToWorld)
+        void addMapPoint(dso::Point* p, Sophus::SE3d fPcamToWorld, bool noise = false)
         {
             std::unique_lock<std::mutex> lock(mMutexMapPoints);
             Eigen::Vector3d pt = p->getWorldPosition(1 / Hcalib->fxl(), 1 / Hcalib->fyl(), 
 								-Hcalib->cxl() / Hcalib->fxl(), -Hcalib->cyl() / Hcalib->fyl(), 
 								fPcamToWorld);
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[0]*(1+float(50-(rand() % 100)) / 5000)));
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]*(1+float(50-(rand() % 100)) / 5000)));
-            std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]*(1+float(50-(rand() % 100)) / 5000)));
+            if (noise){
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[0]*(1+float(50-(rand() % 100)) / 5000)));
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]*(1+float(50-(rand() % 100)) / 5000)));
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]*(1+float(50-(rand() % 100)) / 5000)));
+            } else {
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[0]));
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[1]));
+                std::get<0>(mvAssociatedMapPoints).emplace_back(static_cast<float>(pt[2]));
 
+            }
             Eigen::Vector3f color = p->getColourRGBfloat();
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[0]);
             std::get<1>(mvAssociatedMapPoints).emplace_back(color[1]);

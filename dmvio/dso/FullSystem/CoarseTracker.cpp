@@ -1180,7 +1180,7 @@ void CoarseDistanceMap::makeDistanceMap(
 				}
 			}
 
-			for(ImmaturePoint* im : fh->immaturePointsStatic) // for all static immature points in frame
+			for(ImmaturePoint* im : fh->HessiansStatic) // for all static immature points in frame
 			{
 				// Get transformed position of points
 				Vec3f ptp = KRKi * Vec3f(im->u, im->v, 1) + Kt*(im->idepth_min+im->idepth_max)/2.0f;

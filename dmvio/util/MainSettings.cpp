@@ -152,7 +152,9 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("setting_minFramesBetweenKeyframes", globalSettings.setting_minFramesBetweenKeyframes);
     set.registerArg("setting_desiredImmatureDensity", globalSettings.setting_desiredImmatureDensity);
     set.registerArg("setting_desiredImmatureDenseDensity", globalSettings.setting_desiredImmatureDenseDensity);
+    set.registerArg("setting_desiredImmatureStaticDensity", globalSettings.setting_desiredImmatureStaticDensity);
     set.registerArg("setting_desiredPointDensity", globalSettings.setting_desiredPointDensity);
+    set.registerArg("setting_staticSparsityFactor", globalSettings.setting_staticSparsityFactor);
     set.registerArg("setting_minFrames", globalSettings.setting_minFrames);
     set.registerArg("setting_maxFrames", globalSettings.setting_maxFrames);
     set.registerArg("setting_GradHistCorrect", globalSettings.setting_GradHistCorrect);
@@ -160,10 +162,12 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("setting_minGradHistCut", globalSettings.setting_minGradHistCut);
     set.registerArg("setting_minGradHistAddDense", globalSettings.setting_minGradHistAddDense);
     set.registerArg("setting_minGradHistCutDense", globalSettings.setting_minGradHistCutDense);
+    set.registerArg("setting_staticThreshold", globalSettings.setting_staticThreshold);
     set.registerArg("setting_minTraceQuality", globalSettings.setting_minTraceQuality);
     set.registerArg("setting_minTraceQualityDense", globalSettings.setting_minTraceQualityDense);
     set.registerArg("setting_minTraceQualityStatic", globalSettings.setting_minTraceQualityStatic);
     set.registerArg("setting_MinActDistDense", globalSettings.setting_MinActDistDense);
+    set.registerArg("setting_MinActDistDenseToTracked", globalSettings.setting_MinActDistDenseToTracked);
     set.registerArg("setting_MinActDistStatic", globalSettings.setting_MinActDistStatic);
     set.registerArg("setting_energyOutlierMultiple", globalSettings.setting_energyOutlierMultiple);
 

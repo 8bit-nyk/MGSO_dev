@@ -244,6 +244,22 @@ namespace dso
 						}
 					}
 				}
+
+				for(ImmaturePoint* ph : frameHessians[f]->immaturePointsStatic)
+				{
+					if(ph==0) continue;
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_GOOD ||
+							ph->lastTraceStatus==ImmaturePointStatus::IPS_SKIPPED ||
+							ph->lastTraceStatus==ImmaturePointStatus::IPS_BADCONDITION)
+					{
+						if(!std::isfinite(ph->idepth_max))
+							img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,0,0));
+						else
+						{
+							img->setPixelCross(ph->u+0.5f, ph->v+0.5f, makeRainbow3B((ph->idepth_min + ph->idepth_max)*0.5f));
+						}
+					}
+				}
 			}
 			else if((int)(freeDebugParam5+0.5f) == 4)
 			{
@@ -268,6 +284,25 @@ namespace dso
 				}
 
 				for(ImmaturePoint* ph : frameHessians[f]->immaturePointsDense)
+				{
+					if(ph==0) continue;
+
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_GOOD)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,255,0)); // Green
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_OOB)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(255,0,0)); // Blue
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER ||
+						ph->lastTraceStatus==ImmaturePointStatus::IPS_OUTLIER_OUT)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,0,255));	// Red
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_SKIPPED)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(255,255,0)); // Cyan
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_BADCONDITION)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(255,0,255)); // Magenta
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_UNINITIALIZED)
+						img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,255,255)); // Yellow
+				}
+
+				for(ImmaturePoint* ph : frameHessians[f]->immaturePointsStatic)
 				{
 					if(ph==0) continue;
 
@@ -310,6 +345,18 @@ namespace dso
 					if(d>1) d=1;
 					img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,d*255,(1-d)*255));
 				}
+
+				for(ImmaturePoint* ph : frameHessians[f]->immaturePointsStatic)
+				{
+					if(ph==0) continue;
+
+					if(ph->lastTraceStatus==ImmaturePointStatus::IPS_UNINITIALIZED) continue;
+					float d = freeDebugParam1 * (sqrtf(ph->quality)-1);
+					if(d<0) d=0;
+					if(d>1) d=1;
+					img->setPixelCross(ph->u+0.5f, ph->v+0.5f, Vec3b(0,d*255,(1-d)*255));
+				}
+
 
 			}
 			else if((int)(freeDebugParam5+0.5f) == 6)

@@ -280,7 +280,7 @@ void GaussianMapper::run()
                     point3D.color_(0) = color(0); point3D.color_(1) = color(1); point3D.color_(2) = color(2);
                     scene_->cachePoint3D(IpMP->totalPointID, point3D);
 				}
-				for (dso::ImmaturePoint* ImP : pKF->immaturePointsStatic){
+				for (dso::ImmaturePoint* ImP : pKF->HessiansStatic){
 					Point3D point3D;
                     Eigen::Vector3d pos = ImP->getWorldPosition(1 / calib->fxl(), 1 / calib->fyl(), 
 								-calib->cxl() / calib->fxl(), -calib->cyl() / calib->fyl(), 
