@@ -150,6 +150,8 @@ public:
     int pruneInterval();
     int newKeyframeTimesOfUse();
     int stableNumIterExistence();
+    int recordRenderFrames();
+    std::filesystem::path getResultDir();
     bool isKeepingTraining();
     void setKeepTrainingTrue();
     bool isdoingGausPyramidTraining();
@@ -317,6 +319,7 @@ protected:
     bool record_rendered_image_;
     bool record_ground_truth_image_;
     bool record_loss_image_;
+    bool record_render_frames_;
 
     int training_report_interval_;
     bool record_loop_ply_;

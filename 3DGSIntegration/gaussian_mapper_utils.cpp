@@ -116,6 +116,8 @@ void GaussianMapper::readConfigFromFile(std::filesystem::path cfg_path)
         settings_file["Record.training_report_interval"].operator int();
     record_loop_ply_ =
         (settings_file["Record.record_loop_ply"].operator int()) != 0;
+    record_render_frames_ =
+        (settings_file["Record.record_viewer_ply"].operator int()) != 0;
 
     // Optimization Parameters
     opt_params_.iterations_ =
@@ -361,6 +363,16 @@ int GaussianMapper::stableNumIterExistence()
 {
     std::unique_lock<std::mutex> lock(mutex_settings_);
     return stable_num_iter_existence_;
+}
+int GaussianMapper::recordRenderFrames()
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    return record_render_frames_;
+}
+std::filesystem::path GaussianMapper::getResultDir()
+{
+    std::unique_lock<std::mutex> lock(mutex_settings_);
+    return result_dir_;
 }
 bool GaussianMapper::isKeepingTraining()
 {

@@ -7,7 +7,7 @@ Record.savePLY: 1
 # Model Parameters
 #--------------------------------------------------------------------------------------------
 
-Model.sh_degree: 3 # maximum
+Model.sh_degree: 0 # maximum
 Model.resolution: -1.0
 Model.white_background: 0  # 0:false, 1 or other integer:true
 Model.eval: 0  # 0:false, 1 or other integer:true
@@ -46,6 +46,7 @@ Record.record_ground_truth_image: 0 # 0:false, 1 or other integer:true
 Record.record_loss_image: 0 # 0:false, 1 or other integer:true
 Record.training_report_interval: 0 # 0:never, 1:always, others:periodically
 Record.record_loop_ply: 0 # 0:false, 1 or other integer:true
+Record.record_viewer_ply: 1
 
 #--------------------------------------------------------------------------------------------
 # Optimization Parameters
@@ -82,6 +83,6 @@ Optimization.densify_grad_threshold: 0.001
 
 GaussianViewer.glfw_window_width: 1400
 GaussianViewer.glfw_window_height: 1050
-GaussianViewer.image_scale: 0.5
+GaussianViewer.image_scale: 1.0
 GaussianViewer.image_scale_main: 1.0
 GaussianViewer.camera_watch_dist: 0.000001

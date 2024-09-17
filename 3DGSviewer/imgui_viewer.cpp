@@ -42,9 +42,13 @@ ImGuiViewer::ImGuiViewer(
       camera_panel_height_(144),
       SLAM_image_viewer_scale_(1.0f),
       GSviewer(GSviewer_),
-      training_(training)
+      training_(training),
+      total_render_frames(0),
+      record_render_frames_(false)
 {
     this->pGausMapper_ = pGausMapper;
+
+    result_dir_= pGausMapper->getResultDir();
 
     cv::Size im_size;
     image_height_ = pGausMapper->scene_->cameras_.begin()->second.height_;
@@ -70,6 +74,10 @@ ImGuiViewer::ImGuiViewer(
     cam_target_ = glm::vec3(0.0f, 0.0f, 0.0f);
     cam_view_ = glm::lookAt(cam_pos_, cam_target_, up_);
     cam_trans_ = cam_proj_ * cam_view_;
+
+    std::filesystem::path image_dir = result_dir_ / "viewer_images";
+    if (record_render_frames_)
+        CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS(image_dir);
 
     // Create drawers
     if (GSviewer_)
@@ -125,6 +133,7 @@ void ImGuiViewer::readConfigFromFile(std::filesystem::path cfg_path)
     densify_interval_ = pGausMapper_->densifyInterval();
     new_kf_times_of_use_ = pGausMapper_->newKeyframeTimesOfUse();
     stable_num_iter_existence_ = pGausMapper_->stableNumIterExistence();
+    record_render_frames_ = pGausMapper_->recordRenderFrames();
 
     do_gaus_pyramid_training_ = pGausMapper_->isdoingGausPyramidTraining();
 }
@@ -334,6 +343,14 @@ void ImGuiViewer::run()
                 Tcw, rendered_image_width_, rendered_image_height_, false);
             cv::Mat rendered_img_to_show = cv::Mat(rendered_image_height_, padded_sub_image_width_, CV_32FC3, cv::Vec3f(0.0f, 0.0f, 0.0f));
             rendered_img.copyTo(rendered_img_to_show(image_rect_sub));
+            if(record_render_frames_&& tracking_vision_&&GSviewer){
+                    total_render_frames++;
+                    std::filesystem::path image_dir = result_dir_ / "viewer_images";
+                    cv::Mat image_cv;
+                    cv::cvtColor(rendered_img, image_cv, CV_RGB2BGR);
+                    image_cv.convertTo(image_cv, CV_8UC3, 255.0f);
+                    cv::imwrite(image_dir / (std::to_string(total_render_frames) + ".jpg"), image_cv);
+            }
             // Upload rendered frame
             glBindTexture(GL_TEXTURE_2D, rendered_img_texture);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, rendered_img_to_show.cols, rendered_img_to_show.rows,
@@ -371,6 +388,14 @@ void ImGuiViewer::run()
                         0, GL_RGB, GL_FLOAT, (float*)main_img_to_show.data);
                 drawlist->AddImage((void *)(intptr_t)main_img_texture, ImVec2(0, 0),
                                     ImVec2(glfw_window_width_, glfw_window_height_));
+                if(record_render_frames_){
+                    total_render_frames++;
+                    std::filesystem::path image_dir = result_dir_ / "viewer_images";
+                    cv::Mat image_cv;
+                    cv::cvtColor(main_img, image_cv, CV_RGB2BGR);
+                    image_cv.convertTo(image_cv, CV_8UC3, 255.0f);
+                    cv::imwrite(image_dir / (std::to_string(total_render_frames) + ".jpg"), image_cv);
+                }
             }
         }
         //--------------Get current parameters--------------

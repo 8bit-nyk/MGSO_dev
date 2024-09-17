@@ -97,6 +97,7 @@ protected:
     int rendered_image_width_main_, rendered_image_height_main_;
     float rendered_image_viewer_scale_main_ = 1.0f;
     float camera_watch_dist_;
+    int total_render_frames;
 
     glm::vec3 up_;
     glm::vec4 up_aligned_;
@@ -114,7 +115,7 @@ protected:
     float keyboard_anglular_velocity_ = 0.05;
 
     bool reset_main_to_init_ = false;
-    bool tracking_vision_ = false;
+    bool tracking_vision_ = true;
     bool show_keyframes_ = false;
     bool show_sparse_mappoints_ = false;
     bool show_main_rendered_ = true;
@@ -132,6 +133,9 @@ protected:
     int densify_interval_;
     int new_kf_times_of_use_;
     int stable_num_iter_existence_; ///< loop closure correction
+    bool record_render_frames_;
+
+    std::filesystem::path result_dir_;
 
     bool keep_training_ = false;
     bool do_gaus_pyramid_training_;
