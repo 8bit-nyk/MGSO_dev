@@ -46,6 +46,8 @@ public:
     // Prefix for all results files.
     std::string resultsPrefix = "";
 
+    bool logValues;
+
     bool setting_useIMU = true; // Use IMU data (false will disable all IMU integration).
     bool setting_useGTSAMIntegration = true; // Use the GTSAM integration for integrating addtional factors to the BA. Needed when useIMU==true).
 

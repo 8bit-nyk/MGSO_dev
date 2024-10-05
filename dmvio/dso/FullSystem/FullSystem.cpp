@@ -130,7 +130,6 @@ void FullSystem::setDefaults()
 		variancesLog->open("logs/variancesLog.txt", std::ios::trunc | std::ios::out);
 		variancesLog->precision(10);
 
-
 		nullspacesLog = new std::ofstream();
 		nullspacesLog->open("logs/nullspacesLog.txt", std::ios::trunc | std::ios::out);
 		nullspacesLog->precision(10);
@@ -348,10 +347,6 @@ FullSystem::~FullSystem()
 	ef.reset();
 }
 
-void FullSystem::setOriginalCalib(const VecXf &originalCalib, int originalW, int originalH)
-{
-}
-
 /**
  * @brief Set the gamma
  * 
@@ -367,9 +362,7 @@ void FullSystem::setGammaFunction(float* BInv)
 	// invert.
 	for(int i=1;i<255;i++)
 	{
-		// find val, such that Binv[val] = i.
-		// I dont care about speed for this, so do it the stupid way.
-
+		// Find val, such that Binv[val] = i.
 		for(int s=1;s<255;s++)
 		{
 			if(BInv[s] <= i && BInv[s+1] >= i)
@@ -469,8 +462,9 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
             SE3 fh_2_slast = slast_2_sprelast;// assumed to be the same as fh_2_slast.
 
             // get last delta-movement.
-            lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast);							// assume constant motion.
-            lastF_2_fh_tries.push_back(fh_2_slast.inverse() * fh_2_slast.inverse() * lastF_2_slast);	// assume double motion (frame skipped)
+			SE3 lastF_2_fh = fh_2_slast.inverse() * lastF_2_slast;
+            lastF_2_fh_tries.push_back(lastF_2_fh);														// assume constant motion.
+            lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_fh);								// assume double motion (frame skipped)
             lastF_2_fh_tries.push_back(SE3::exp(fh_2_slast.log()*0.5).inverse() * lastF_2_slast); 		// assume half motion.
             lastF_2_fh_tries.push_back(lastF_2_slast); 													// assume zero motion.
             lastF_2_fh_tries.push_back(SE3()); 															// assume zero motion from KF.
@@ -481,32 +475,18 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
             for(float rotDelta=0.02; rotDelta < 0.05; rotDelta++)
             {
 				// 27 different small rotations in different directions
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,0,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,0,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,0,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,-rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,0,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,rotDelta,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,0,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,-rotDelta,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,0,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,-rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,0,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,-rotDelta,0), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,0,-rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,0,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,-rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,-rotDelta,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,-rotDelta,rotDelta,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,-rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,-rotDelta,rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,rotDelta,-rotDelta), Vec3(0,0,0)));
-                lastF_2_fh_tries.push_back(fh_2_slast.inverse() * lastF_2_slast * SE3(Sophus::Quaterniond(1,rotDelta,rotDelta,rotDelta), Vec3(0,0,0)));
+				const std::array<double, 3> deltas = {-1, 0, 1};
+    
+				for (const double u : deltas) {
+					for (const double v : deltas) {
+						for (const double w : deltas) {
+							// Skip the case where all rotations are 0 since it's already covered above
+							if (u == 0 && v == 0 && w == 0) continue;
+							
+							lastF_2_fh_tries.push_back(lastF_2_fh * SE3(Sophus::Quaterniond(1,rotDelta*u,rotDelta*v,rotDelta*w), Vec3(0,0,0)));
+						}
+					}
+				}
             }
 
             if(!slast->poseValid || !sprelast->poseValid || !lastF->shell->poseValid)
@@ -562,18 +542,9 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
 			if(!setting_debugout_runquiet && !globalSettings.no_FullSystem_debugMessage)
 				printf("RE-TRACK ATTEMPT %u with initOption %u and start-lvl %u (ab %f %f): %f %f %f %f %f -> %f %f %f %f %f \n",
 						i, i, globalSettings.pyrLevelsUsed-1,
-						aff_g2l_this.a,
-						aff_g2l_this.b,
-						achievedRes[0],
-						achievedRes[1],
-						achievedRes[2],
-						achievedRes[3],
-						achievedRes[4],
-						coarseTracker->lastResiduals[0],
-						coarseTracker->lastResiduals[1],
-						coarseTracker->lastResiduals[2],
-						coarseTracker->lastResiduals[3],
-						coarseTracker->lastResiduals[4]);
+						aff_g2l_this.a, aff_g2l_this.b,
+						achievedRes[0], achievedRes[1], achievedRes[2], achievedRes[3], achievedRes[4],
+						coarseTracker->lastResidualsStats[0], coarseTracker->lastResidualsStats[1], coarseTracker->lastResidualsStats[2], coarseTracker->lastResidualsStats[3], coarseTracker->lastResidualsStats[4]);
 		}
 
 		// ============== Update variables if there is a good track ===================
@@ -581,7 +552,7 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
 		// 1. Tracking does not return invalid values
 		// 2. Residual is finite
 		// 3. Residual is smaller than last achieved residual
-		if(trackingIsGood && std::isfinite((float)coarseTracker->lastResiduals[0]) && !(coarseTracker->lastResiduals[0] >=  achievedRes[0]))
+		if(trackingIsGood && std::isfinite((float)coarseTracker->lastResidualsStats[0]) && !(coarseTracker->lastResidualsStats[0] >=  achievedRes[0]))
 		{
 			flowVecs = coarseTracker->lastFlowIndicators;
 			aff_g2l = aff_g2l_this;
@@ -594,8 +565,8 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
 		{
 			for(int j=0;j<5;j++)
 			{
-				if(!std::isfinite((float)achievedRes[j]) || achievedRes[j] > coarseTracker->lastResiduals[j])
-					achievedRes[j] = coarseTracker->lastResiduals[j];
+				if(!std::isfinite((float)achievedRes[j]) || achievedRes[j] > coarseTracker->lastResidualsStats[j])
+					achievedRes[j] = coarseTracker->lastResidualsStats[j];
 			}
 		}
 
@@ -647,8 +618,7 @@ std::pair<Vec4, bool> FullSystem::trackNewCoarse(FrameHessian* fh, Sophus::SE3d 
 						<< fh->shell->timestamp << " "
 						<< fh->ab_exposure << " "
 						<< fh->shell->camToWorld.log().transpose() << " "
-						<< aff_g2l.a << " "
-						<< aff_g2l.b << " "
+						<< aff_g2l.a << " " << aff_g2l.b << " "
 						<< achievedRes[0] << " "
 						<< tryIterations << "\n";
 	}
@@ -795,23 +765,15 @@ void FullSystem::activatePointsMT()
 
 	// ============== Update variables for desired point density ===================
 	// Change the currentMinActDist in order to achieve the desired point number
-    if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.66)
-		currentMinActDist -= 0.8;
-	if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.8)
-		currentMinActDist -= 0.5;
-	else if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.9)
-		currentMinActDist -= 0.2;
-	else if(ef->nPoints < globalSettings.setting_desiredPointDensity)
-		currentMinActDist -= 0.1;
+    if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.66) currentMinActDist -= 0.8;
+	else if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.8) currentMinActDist -= 0.5;
+	else if(ef->nPoints < globalSettings.setting_desiredPointDensity*0.9) currentMinActDist -= 0.2;
+	else if(ef->nPoints < globalSettings.setting_desiredPointDensity) currentMinActDist -= 0.1;
 
-	if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.5)
-		currentMinActDist += 0.8;
-	if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.3)
-		currentMinActDist += 0.5;
-	if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.15)
-		currentMinActDist += 0.2;
-	if(ef->nPoints > globalSettings.setting_desiredPointDensity)
-		currentMinActDist += 0.1;
+	if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.5) currentMinActDist += 0.8;
+	else if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.3) currentMinActDist += 0.5;
+	else if(ef->nPoints > globalSettings.setting_desiredPointDensity*1.15) currentMinActDist += 0.2;
+	else if(ef->nPoints > globalSettings.setting_desiredPointDensity) currentMinActDist += 0.1;
 
 	// Max and min currentMinActDist values
 	if(currentMinActDist < 0) currentMinActDist = 0;
@@ -829,7 +791,6 @@ void FullSystem::activatePointsMT()
 	coarseDistanceMap->makeDistanceMap(frameHessians, newestHs, false);
 	coarseDistanceMapDense->makeK(&Hcalib);
 	coarseDistanceMapDense->makeDistanceMap(frameHessians, newestHs, true);
-	//coarseTracker->debugPlotDistMap("distMap");
 
 	unsigned int max_points = globalSettings.setting_desiredImmatureDenseDensity 
 		+ globalSettings.setting_desiredImmatureDensity +
@@ -1209,12 +1170,6 @@ void FullSystem::activatePointsMT()
 		}
 	}
 
-}
-
-
-void FullSystem::activatePointsOldFirst()
-{
-	assert(false);
 }
 
 
@@ -2025,21 +1980,27 @@ void FullSystem::makeKeyFrame(FrameHessian* fh)
 		{
 			PointFrameResidual* r = new PointFrameResidual(std::addressof(globalCalib), ph, fh1, fh, std::addressof(globalSettings));
 			r->setState(ResState::IN);
+
 			ph->residuals.push_back(r);
+
 			ef->insertResidual(r);
 			ph->lastResiduals[1] = ph->lastResiduals[0];
 			ph->lastResiduals[0] = std::pair<PointFrameResidual*, ResState>(r, ResState::IN);
 			numFwdResAdde+=1;
 		}
 
-		for(ImmaturePointHessian* ph : fh1->immatureHessians)
+		for(ImmaturePointHessian* imph : fh1->immatureHessians)
 		{
 			ImmaturePointResidual tempRes;
 			tempRes.state_NewEnergy = tempRes.state_energy = 0;
 			tempRes.state_NewState = ResState::OUTLIER;
 			tempRes.state_state = ResState::IN;
 			tempRes.target = fh;
-			ph->residuals.push_back(tempRes);
+			tempRes.centerProjectedTo = Vec3f(0, 0, 0);
+
+			imph->residuals.push_back(tempRes);
+			imph->imlastResiduals[1] = imph->imlastResiduals[0];
+			imph->imlastResiduals[0] = std::pair<ImmaturePointResidual*, ResState>(&(tempRes), ResState::IN);
 		}
 	}
 

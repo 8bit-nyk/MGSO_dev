@@ -39,6 +39,9 @@ struct ImmaturePointResidual
 	double state_energy;
 	ResState state_NewState;
 	double state_NewEnergy;
+
+	Vec3f centerProjectedTo;
+
 	FrameHessian* target;
 };
 
@@ -144,7 +147,9 @@ public:
 class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 	public:
 		enum imStatus {ACTIVE=0, INACTIVE, OUTLIER, OOB, MARGINALIZED};
-		bool status;
+		imStatus status;
+
+		std::pair<ImmaturePointResidual*, ResState> imlastResiduals[2]; 	// contains information about residuals to the last two (!) frames. ([0] = latest, [1] = the one before).
 
 		static int instanceCounter;
 
@@ -156,7 +161,7 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 		FrameHessian* host;
 	
 		explicit ImmaturePointHessian(const ImmaturePoint* rawpoint, const ImmaturePointTemporaryHessian* tr, int num_res): 
-			ImmaturePointTemporaryHessian{num_res}, status{INACTIVE}, Point()
+			ImmaturePointTemporaryHessian{num_res}, status{imStatus::INACTIVE}, Point()
 		{
 			instanceCounter++;
 
@@ -215,6 +220,9 @@ class ImmaturePointHessian: public ImmaturePointTemporaryHessian, public Point{
 					(int)residuals.size()-visInToMarg < setting_minGoodActiveResForMarg)
 				return true;
 
+			if(imlastResiduals[0].second == ResState::OOB) return true;
+			if(residuals.size() < 2) return false;
+			if(imlastResiduals[0].second == ResState::OUTLIER && imlastResiduals[1].second == ResState::OUTLIER) return true;
 			return false;
 		}
 

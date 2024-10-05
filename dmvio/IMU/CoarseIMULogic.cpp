@@ -37,7 +37,10 @@ dmvio::CoarseIMULogic::CoarseIMULogic(std::unique_ptr<PoseTransformation> transf
           imuSettings(imuSettings),
           imuCalibration(imuCalibration)
 {
-    coarseBiasFile.open(imuSettings.resultsPrefix + "coarsebiasdso.txt");
+    if(imuSettings.logValues){
+        std::string output_path = "./logs/";
+        coarseBiasFile.open(output_path + "coarsebiasdso.txt");
+    }
 }
 
 

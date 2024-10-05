@@ -178,10 +178,12 @@ public:
 
 	float optimize(int mnumOptIts);
 
-	void printResult(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef);
+	void printResult(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef, unsigned int frequency=1);
 	void printPC(std::string file);
-	void printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef);
+	void printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef, unsigned int frequency=1);
 	void printPCCol(std::string file);
+	void printResultHandler(std::string output_path);
+
 
 #ifdef GRAPHICAL_DEBUG
 	void debugPlot(std::string name);
@@ -198,7 +200,6 @@ public:
 	bool linearizeOperation;
 
 	void setGammaFunction(float* BInv);
-    void setOriginalCalib(const VecXf &originalCalib, int originalW, int originalH);
 
 private:
 	GlobalSettings& globalSettings;
@@ -247,13 +248,10 @@ private:
 		float &Hdd, float &bd,
 		float idepth);
 
-	double linAllPointSinle(PointHessian* point, float outlierTHSlack, bool plot);
-
 	// mainPipelineFunctions
     std::pair<Vec4, bool> trackNewCoarse(FrameHessian* fh, Sophus::SE3d *referenceToFrameHint = 0);
 	void traceNewCoarse(FrameHessian* fh);
 	void activatePointsMT();
-	void activatePointsOldFirst();
 	void flagPointsForRemoval();
 	void makeNewTraces(FrameHessian* newFrame, float* gtDepth);
 	void initializeFromInitializer(FrameHessian* newFrame);
@@ -293,7 +291,6 @@ private:
 	void setNewFrameEnergyTH();
 
 	void printLogLine();
-	void printEvalLine();
 	void printEigenValLine();
 	std::ofstream* calibLog;
 	std::ofstream* numsLog;

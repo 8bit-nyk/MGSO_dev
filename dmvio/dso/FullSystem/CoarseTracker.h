@@ -92,7 +92,7 @@ public:
 	int refFrameID;
 
 	// act as pure ouptut
-	Vec5 lastResiduals;
+	Vec5 lastResidualsStats;
 	Vec3 lastFlowIndicators;
 	double firstCoarseRMSE;
 
@@ -103,6 +103,7 @@ private:
 
 	void makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians);
 	float* idepth[PYR_LEVELS];
+	float* idepth_extra;
 	float* weightSums[PYR_LEVELS];
 	float* weightSums_bak[PYR_LEVELS];
 

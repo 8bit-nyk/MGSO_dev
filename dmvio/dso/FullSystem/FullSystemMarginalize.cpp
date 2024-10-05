@@ -242,14 +242,21 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 			}
 		}
 
-		for(ImmaturePointHessian* ph : fh->immatureHessians)
+		for(ImmaturePointHessian* imph : fh->immatureHessians)
 		{
-			for(unsigned int i=0;i<ph->residuals.size();i++)
+			for(unsigned int i=0;i<imph->residuals.size();i++)
 			{
-				if(ph->residuals[i].target == frame)
+				ImmaturePointResidual* imr = &(imph->residuals[i]);
+
+				if(imph->residuals[i].target == frame)
 				{
-					ph->residuals[i] = ph->residuals.back();
-					ph->residuals.pop_back();
+					if(imph->imlastResiduals[0].first == imr)
+						imph->imlastResiduals[0].first=0;
+					else if(imph->imlastResiduals[1].first == imr)
+						imph->imlastResiduals[1].first=0;
+
+					imph->residuals[i] = imph->residuals.back();
+					imph->residuals.pop_back();
 					break;
 				}
 			}
@@ -279,16 +286,16 @@ void FullSystem::marginalizeFrame(FrameHessian* frame)
 			for(PointHessian* p : frame->pointHessiansMarginalized){
 				if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
 					if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
-						allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+						allMargPointsHistory[p->point_id] = createPCOutput(p,firstPose.inverse() * frame->shell->camToWorld);
 				}
 			}
 
 			for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
-				allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
+				allDensePointsHistory.push_back(createPCOutput(imh,firstPose.inverse() * frame->shell->camToWorld));
 			}
 
 			for(ImmaturePoint* im : frame->HessiansStatic){	
-				allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
+				allDensePointsHistory.push_back(createPCOutput(im,firstPose.inverse() * frame->shell->camToWorld));
 			}
 		}
 	}
@@ -329,16 +336,16 @@ void FullSystem::cleanFrame(FrameHessian* frame)
 		for(PointHessian* p : frame->pointHessiansMarginalized){
 			if (allMargPointsHistory.find(p->point_id) == allMargPointsHistory.end()) {
 				if(p->idepth_scaled > (ImmaturePoint::avg_idepth*0.64) && p->idepth_scaled < (ImmaturePoint::avg_idepth*5.0f))
-					allMargPointsHistory[p->point_id] = createPCOutput(p,frame->shell->camToWorld);
+					allMargPointsHistory[p->point_id] = createPCOutput(p,firstPose.inverse() * frame->shell->camToWorld);
 			}
 		}
 
 		for(ImmaturePointHessian* imh : frame->immatureHessiansMarginalized){	
-			allDensePointsHistory.push_back(createPCOutput(imh,frame->shell->camToWorld));
+			allDensePointsHistory.push_back(createPCOutput(imh,firstPose.inverse() * frame->shell->camToWorld));
 		}
 
 		for(ImmaturePoint* im : frame->HessiansStatic){	
-			allDensePointsHistory.push_back(createPCOutput(im,frame->shell->camToWorld));
+			allDensePointsHistory.push_back(createPCOutput(im,firstPose.inverse() * frame->shell->camToWorld));
 		}
 	}
 }

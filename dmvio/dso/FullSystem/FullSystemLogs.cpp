@@ -443,7 +443,7 @@ namespace dso
 	}
 #endif
 
-void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef)
+void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef, unsigned int frequency)
 {
 	boost::unique_lock<boost::mutex> lock(trackMutex);
 	boost::unique_lock<boost::mutex> crlock(shellPoseMutex);
@@ -452,11 +452,16 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
 	myfile.open (file.c_str());
 	myfile << std::setprecision(15);
 
+	unsigned int count=0;
 	for(FrameShell* s : allFrameHistory)
 	{
+		count++;
 		if(!s->poseValid) continue;
 
 		if(onlyLogKFPoses && s->marginalizedAt == s->id) continue;
+		else if(!onlyLogKFPoses && !(count%frequency==0 && s->marginalizedAt == s->id)){
+			continue;
+		}
 
         // firstPose is transformFirstToWorld. We actually want camToFirst here ->
         Sophus::SE3d camToWorld = s->camToWorld;
@@ -466,7 +471,7 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
         {
             camToWorld = s->trackingRef->camToWorld * s->camToTrackingRef;
         }
-        Sophus::SE3d camToFirst = camToWorld;
+        Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
 
         if(saveMetricPoses)
         {
@@ -488,25 +493,22 @@ void FullSystem::printResult(std::string file, bool onlyLogKFPoses, bool saveMet
 }
 
 
-void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef)
+void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool saveMetricPoses, bool useCamToTrackingRef, unsigned int frequency)
 {
 	boost::unique_lock<boost::mutex> lock(trackMutex);
 	boost::unique_lock<boost::mutex> crlock(shellPoseMutex);
 	std::ofstream myfile;
 	myfile.open (file.c_str());
-	int countme=0;
+
+	unsigned int count=0;
 	for(FrameShell* s : allFrameHistory)
 	{
+		count++;
 		if(!s->poseValid) continue;
 
-		if(onlyLogKFPoses){
-			countme+=1;
-			if (countme==5){
-				countme=0;
-			}else{
-				continue;
-
-			}
+		if(onlyLogKFPoses && s->marginalizedAt == s->id) continue;
+		else if(!onlyLogKFPoses && !(count%frequency==0 && s->marginalizedAt == s->id)){
+			continue;
 		}
 
         // firstPose is transformFirstToWorld. We actually want camToFirst here ->
@@ -517,7 +519,7 @@ void FullSystem::printResultCol(std::string file, bool onlyLogKFPoses, bool save
         {
             camToWorld = s->trackingRef->camToWorld * s->camToTrackingRef;
         }
-        Sophus::SE3d camToFirst = camToWorld;
+        Sophus::SE3d camToFirst = firstPose.inverse() * camToWorld;
 
         if(saveMetricPoses)
         {
@@ -595,6 +597,7 @@ void FullSystem::printPC(std::string file)
 		myfile << tmp_PC.x << " " << tmp_PC.y << " " << tmp_PC.z << " " << rgb << "\n";
 	} 
 
+	/*
 	// Show trajectory in point cloud
 	for (FrameShell* s : allFrameHistory)  
 	{
@@ -607,6 +610,7 @@ void FullSystem::printPC(std::string file)
             " " << camToFirst.translation().y() <<
             " " << camToFirst.translation().z() << " " << rgb << "\n";
 	} 
+	*/
 
 	myfile.close();
 }
@@ -824,9 +828,26 @@ void FullSystem::printFrameLifetimes()
 	delete lg;
 }
 
-void FullSystem::printEvalLine()
+/**
+ * @brief Wrapper for printing output
+ * 
+ */
+void FullSystem::printResultHandler(std::string output_path)
 {
-	return;
+	unsigned int freq = globalSettings.output_trajFreq;
+	if(globalSettings.output_outputTraj){
+		if(globalSettings.output_colmapStyle){
+			printResultCol(output_path + "imagesFull.txt", false, false, true, freq);
+			printResultCol(output_path + "images.txt", true, false, false, freq);
+			printResultCol(output_path + "imagesScaled.txt", false, true, true, freq);
+			if (globalSettings.setting_outputPC) printPCCol(output_path + "points3D.txt");
+		} else {
+			printResult(output_path + "result.txt", false, false, true, freq);
+			printResult(output_path + "resultKFs.txt", true, false, false, freq);
+			printResult(output_path + "resultScaled.txt", false, true, true, freq);
+			if (globalSettings.setting_outputPC) printPC(output_path + "PC.PCD");
+		}
+	}
 }
 
 }

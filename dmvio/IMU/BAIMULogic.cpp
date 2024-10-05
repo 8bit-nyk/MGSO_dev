@@ -86,10 +86,13 @@ BAIMULogic::BAIMULogic(PreintegrationProviderBA* preintegrationProvider, BAGTSAM
                                                                                   coarseTrackingWasGood);
                                                });
 
-    scaleFile.open(imuSettings.resultsPrefix + "scalesdso.txt"); // contains the current scale for all times.
-    baBiasFile.open(imuSettings.resultsPrefix + "babiasdso.txt"); // contains estimated and groundtruth bias.
-    baGravDirFile.open(imuSettings.resultsPrefix + "bagravdir.txt"); // contains gravity directions.
-    baVelFile.open(imuSettings.resultsPrefix + "bavel.txt"); // contains estimated velocities.
+    if(imuSettings.logValues){
+        std::string output_path = "./logs/";
+        scaleFile.open(output_path + "scalesdso.txt"); // contains the current scale for all times.
+        baBiasFile.open(output_path + "babiasdso.txt"); // contains estimated and groundtruth bias.
+        baGravDirFile.open(output_path + "bagravdir.txt"); // contains gravity directions.
+        baVelFile.open(output_path + "bavel.txt"); // contains estimated velocities.
+    }
 }
 
 bool BAIMULogic::addIMUVarsForKey(int keyframeId)

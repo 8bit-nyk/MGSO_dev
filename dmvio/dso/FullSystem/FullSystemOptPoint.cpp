@@ -99,6 +99,10 @@ double FullSystem::linearizeIMResidual(
 		if(!projectPoint(u_,v_, idepth, dx, dy, HCalib,
 				PRE_RTll, PRE_tTll, drescale, u, v, Ku, Kv, KliP, new_idepth, globalCalib.wG[0], globalCalib.hG[0]))
 			{tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
+
+		// Get the new coordinates
+		tmpRes.centerProjectedTo = Vec3f(Ku, Kv, new_idepth);
+
 		Vec3f hitColor = (getInterpolatedElement33(dIl, Ku, Kv, globalCalib.wG[0], globalCalib.hG[0]));
 
 		if(!std::isfinite((float)hitColor[0])) {tmpRes.state_NewState = ResState::OOB; return tmpRes.state_energy;}
@@ -254,7 +258,7 @@ bool FullSystem::optimizePointHandler(ImmaturePointTemporaryHessian* imh, const 
  */
 void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
 {
-	if(imh->status!=ImmaturePointHessian::ACTIVE) return;
+	if(imh->status!=ImmaturePointHessian::imStatus::ACTIVE) return;
 	if(imh->residuals.size() <= 0) return;
 
 	bool print = false;
@@ -264,7 +268,7 @@ void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
 		if(print)
 			printf("OptPoint: Not well-constrained (%lu res, H=%.1f). E=%f. SKIP!\n",
 				imh->residuals.size(), imh->lastHdd, imh->lastEnergy);
-		imh->status = ImmaturePointHessian::OUTLIER;
+		imh->status = ImmaturePointHessian::imStatus::OUTLIER;
 		return;
 	}
 
@@ -294,7 +298,7 @@ void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
 					imh->residuals.size(),
 					newHdd,
 					imh->lastEnergy);
-			imh->status = ImmaturePointHessian::OUTLIER;
+			imh->status = ImmaturePointHessian::imStatus::OUTLIER;
 			return;
 		}
 
@@ -345,6 +349,14 @@ void FullSystem::optimizeUntracked(ImmaturePointHessian* imh)
 		}
 	}
 	imh->numGoodRes = newNumGoodRes;
+
+	for(ImmaturePointResidual r : imh->residuals)
+	{
+		if(imh->imlastResiduals[0].first == &r)
+			imh->imlastResiduals[0].second = r.state_state;
+		else if(imh->imlastResiduals[1].first == &r)
+			imh->imlastResiduals[1].second = r.state_state;
+	}
 
 	for(int i=0;i<imh->residuals.size();i++){
 		if(imh->residuals[i].state_state == ResState::IN){
@@ -518,7 +530,12 @@ ImmaturePointHessian* FullSystem::convertImmaturePoint(
 
 	// Set new PointHessian and PointFrameResidual structs for activated points
 	ImmaturePointHessian* p = new ImmaturePointHessian(point, imh, imh->numGoodRes);
-	p->status = ImmaturePointHessian::ACTIVE;
+	p->status = ImmaturePointHessian::imStatus::ACTIVE;
+
+	p->imlastResiduals[0].first = 0;
+	p->imlastResiduals[0].second = ResState::OOB;
+	p->imlastResiduals[1].first = 0;
+	p->imlastResiduals[1].second = ResState::OOB;
 
 	for(int i=0;i<p->residuals.size();i++){
 		if(p->residuals[i].state_state == ResState::IN){
@@ -527,8 +544,19 @@ ImmaturePointHessian* FullSystem::convertImmaturePoint(
 			Vec3f ptp = ptp_inf + precalcSent.PRE_KtTll*(p->currentIdepth);	// projected point with real depth.
 			float relBS = 0.01*((ptp_inf.head<2>() / ptp_inf[2])-(ptp.head<2>() / ptp[2])).norm();
 
-		if(relBS > p->maxRelBaseline)
-			p->maxRelBaseline = relBS;
+			if(relBS > p->maxRelBaseline)
+				p->maxRelBaseline = relBS;
+
+			if(p->residuals[i].target == frameHessians.back())
+			{
+				p->imlastResiduals[0].first = &(p->residuals[i]);
+				p->imlastResiduals[0].second = ResState::IN;
+			}
+			else if(p->residuals[i].target == (frameHessians.size()<2 ? 0 : frameHessians[frameHessians.size()-2]))
+			{
+				p->imlastResiduals[1].first = &(p->residuals[i]);
+				p->imlastResiduals[1].second = ResState::IN;
+			}
 		}
 	}
 

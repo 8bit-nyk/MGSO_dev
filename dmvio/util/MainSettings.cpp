@@ -57,7 +57,6 @@ void MainSettings::parseArguments(int argc, char** argv, SettingsUtil& settingsU
 	{
         // Additional handling for some variables
         if(kv.key()=="quiet" && kv.value()=="1") printf("QUIET MODE!\n");
-        if(kv.key()=="nolog" && kv.value()=="1") printf("DISABLE LOGGING!\n");
         if(kv.key()=="nogui" && kv.value()=="1") printf("NO GUI!\n");
         if(kv.key()=="nomt" && kv.value()=="1") printf("NO MULTITHREADING!\n");
         if(kv.key()=="save" && kv.value()=="1"){
@@ -137,7 +136,7 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("nomt", globalSettings.settings_no_multiThreading, "M", "Turn multithreading off", "0");
 
     set.registerArg("preload", preload);
-    set.registerArg("nolog", globalSettings.setting_logStuff);
+    set.registerArg("log", globalSettings.setting_logStuff);
     set.registerArg("save", globalSettings.setting_debugSaveImages);
 
     // Register global settings
@@ -180,4 +179,9 @@ void MainSettings::registerArgs(SettingsUtil& set, dso::GlobalSettings& globalSe
     set.registerArg("no_Immature_debugMessage", globalSettings.no_Immature_debugMessage);
     set.registerArg("no_Pixel_debugMessage", globalSettings.no_Pixel_debugMessage);
     set.registerArg("no_GT_debugMessage", globalSettings.no_GT_debugMessage);
+
+    // Output variables
+    set.registerArg("output_outputTraj", globalSettings.output_outputTraj);
+    set.registerArg("output_colmapStyle", globalSettings.output_colmapStyle);
+    set.registerArg("output_trajFreq", globalSettings.output_trajFreq);
 }

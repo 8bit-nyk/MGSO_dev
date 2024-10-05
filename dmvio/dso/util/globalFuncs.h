@@ -33,12 +33,20 @@
 #include "IOWrapper/ImageDisplay.h"
 #include "fstream"
 #include <iostream>
+#include <sstream>
+#include <string>
+#include <filesystem>
 
 #ifdef STACKTRACE
 #include <boost/stacktrace.hpp>
 #endif
 
 
+
+#define CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS_STR(dir)                                       \
+if (!dir.empty() && !std::filesystem::exists(dir))                                      \
+	if (!std::filesystem::create_directories(dir))                                      \
+		throw std::runtime_error("Cannot create result directory");
 
 namespace dso
 {

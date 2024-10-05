@@ -63,7 +63,6 @@
 
 #include <cxxopts.hpp>
 
-#define COLMAP
 
 
 
@@ -207,7 +206,7 @@ void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWr
 #ifdef GRAPHICAL_DEBUG
         while (globalSettings.global_Pause && linearizeOperation)
         {
-            usleep(5000);
+            usleep(4096);
         }
 #endif
 
@@ -287,7 +286,7 @@ void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWr
         // Restart system
         if(fullSystem->initFailed || setting_fullResetRequested)
         {
-            if(ii < 250 || setting_fullResetRequested)
+            if(ii < 256 || setting_fullResetRequested)
             {
                 printf("RESETTING!\n");
                 std::vector<IOWrap::Output3DWrapper*> wraps = fullSystem->outputWrapper;
@@ -322,21 +321,14 @@ void run(std::shared_ptr<FullSystem> fullSystem, ImageFolderReader* reader, IOWr
 
 
     // Output results
-#ifdef COLMAP
     std::string output_path = "./3DGS_Output/" + imuSettings.resultsPrefix+"/";
+    CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS_STR(output_path)
+    fullSystem->printResultHandler(output_path);
 
-    fullSystem->printResultCol(output_path + "imagesFull.txt", false, false, true);
-    fullSystem->printResultCol(output_path+ "images.txt", true, false, false);
-    fullSystem->printResultCol(output_path+ "imagesScaled.txt", false, true, true);
-    if (globalSettings.setting_outputPC) fullSystem->printPCCol(output_path + "points3D.txt");
-#else
-    fullSystem->printResult(imuSettings.resultsPrefix + "result.txt", false, false, true);
-    fullSystem->printResult(imuSettings.resultsPrefix + "resultKFs.txt", true, false, false);
-    fullSystem->printResult(imuSettings.resultsPrefix + "resultScaled.txt", false, true, true);
-    if (globalSettings.setting_outputPC) fullSystem->printPC(imuSettings.resultsPrefix + "PC.PCD");
-#endif
-
-    dmvio::TimeMeasurement::saveResults(imuSettings.resultsPrefix + "timings.txt");
+    if(globalSettings.setting_logStuff){
+        std::string output_path = "./logs/";
+        dmvio::TimeMeasurement::saveResults(output_path + "timings.txt");
+    }
 
 
     // Print info about run to cmd line
@@ -423,6 +415,7 @@ int main(int argc, char** argv)
 
     // This call will parse all commandline arguments and potentially also read a settings yaml file if passed
     mainSettings.parseArguments(argc, argv, *settingsUtil, globalSettings);
+    imuSettings.logValues = globalSettings.setting_logStuff;
 
     // Load imu calibration
     // IMU calibration is optional but recommended
@@ -435,12 +428,11 @@ int main(int argc, char** argv)
     if(mainSettings.print_settings){
         std::cout << "Settings:\n";
         settingsUtil->printAllSettings(std::cout);
-    }
 
-    // Load imu settings
-    {
         std::ofstream settingsStream;
-        settingsStream.open(imuSettings.resultsPrefix + "usedSettingsdso.txt");
+        std::string output_path = "./3DGS_Output/" + imuSettings.resultsPrefix+"/";
+        CHECK_DIRECTORY_AND_CREATE_IF_NOT_EXISTS_STR(output_path)
+        settingsStream.open(output_path + "usedSettingsdso.txt");
         settingsUtil->printAllSettings(settingsStream);
     }
 

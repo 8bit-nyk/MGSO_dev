@@ -108,6 +108,8 @@ CoarseTracker::CoarseTracker(Global_Calib& globalCalib_, std::shared_ptr<dmvio::
 		pc_idepth[lvl] = allocAligned<4,float>(wl*hl, ptrToDelete);
 		pc_color[lvl] = allocAligned<4,float>(wl*hl, ptrToDelete);
 	}
+	idepth_extra = allocAligned<4,float>(wG0*hG0, ptrToDelete);
+
 
 	unsigned int wh = wG0*hG0;
 
@@ -188,6 +190,7 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 {
 	// Make coarse tracking templates for latstRef.
 	memset(idepth[0], 0, sizeof(float)*w[0]*h[0]);
+	memset(idepth_extra, 0, sizeof(float)*w[0]*h[0]);
 	memset(weightSums[0], 0, sizeof(float)*w[0]*h[0]);
 
 	// Set the depth and weight for the points involved in coarse tracking
@@ -204,15 +207,36 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 				float new_idepth = r->centerProjectedTo[2];
 				float weight = sqrtf(1e-3 / (ph->efPoint->HdiF+1e-12));
 
-				idepth[0][u+w[0]*v] += new_idepth * weight;
-				weightSums[0][u+w[0]*v] += weight;
+				if (new_idepth > 0){
+					idepth[0][u+w[0]*v] += new_idepth * weight;
+					weightSums[0][u+w[0]*v] += weight;
+				}
+			}
+		}
+	}
+
+	// Set the depth and weight for the points involved in coarse tracking
+	for(FrameHessian* fh : frameHessians) // for all active frames
+	{
+		for(ImmaturePointHessian* imph : fh->immatureHessians) // for all points in frame
+		{
+			if(imph->imlastResiduals[0].first != 0 && imph->imlastResiduals[0].second == ResState::IN)
+			{
+				ImmaturePointResidual* r = imph->imlastResiduals[0].first;
+				assert(r->target == lastRef);
+				int u = r->centerProjectedTo[0] + 0.5f;
+				int v = r->centerProjectedTo[1] + 0.5f;
+				float new_idepth = r->centerProjectedTo[2];
+
+				if (new_idepth > 0 && idepth[0][u+w[0]*v]<=0 && idepth_extra[u+w[0]*v]<=0){
+					idepth_extra[u+w[0]*v] += new_idepth;
+				}
 			}
 		}
 	}
 
 	// Set values on every pytamid level and filtering
-
-	// Do a 2 by 2 box kernal convolution on the depth and weight values
+	// Do a 2 by 2 box kernal convolution on the depth and weight values to generate new values
 	for(int lvl=1; lvl<globalSettings.pyrLevelsUsed; lvl++)
 	{
 		int lvlm1 = lvl-1;
@@ -276,9 +300,8 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 		}
 	}
 
-
 	// Interpolate values to areas without depth part 2
-	// Only done at higher resolutions
+	// Only done at higher levels
 	for(int lvl=2; lvl<globalSettings.pyrLevelsUsed; lvl++)
 	{
 		int wh = w[lvl]*h[lvl]-w[lvl];
@@ -348,10 +371,14 @@ void CoarseTracker::makeCoarseDepthL0(std::vector<FrameHessian*> frameHessians)
 					}
 					lpc_n++;
 
-					if(lvl<=0)
+					if(lvl<=0){
 						trackRef->addCoarse(x*pow(2,lvl),y*pow(2,lvl),idepthl[i]);
-				}
-				else
+					}
+				}else if (idepth_extra[i]>0){
+					if(lvl<=0){
+						trackRef->addCoarse(x*pow(2,lvl),y*pow(2,lvl),idepth_extra[i]);
+					}
+				}else
 					idepthl[i] = -1;
 
 				weightSumsl[i] = 1;
@@ -708,7 +735,7 @@ bool CoarseTracker::trackNewestCoarse(
 
 	assert(coarsestLvl < 5 && coarsestLvl < globalSettings.pyrLevelsUsed);
 
-	lastResiduals.setConstant(NAN);
+	lastResidualsStats.setConstant(NAN);
 	lastFlowIndicators.setConstant(1000);
 
 	newFrame = newFrameHessian;
@@ -905,12 +932,12 @@ bool CoarseTracker::trackNewestCoarse(
 		}
 
 		// Set last residual for that level, as well as flow indicators.
-		lastResiduals[lvl] = sqrtf((float)(resOld[0] / resOld[1]));
+		lastResidualsStats[lvl] = sqrtf((float)(resOld[0] / resOld[1]));
 		lastFlowIndicators = resOld.segment<3>(2);
 
 		// Track is bad if the residual is invalid or more than many times the previously achieved residual
-		if(std::isnan(lastResiduals[lvl])) return false;
-		if(lastResiduals[lvl] > 1.5*minResForAbort[lvl]) return false;
+		if(std::isnan(lastResidualsStats[lvl])) return false;
+		if(lastResidualsStats[lvl] > 1.5*minResForAbort[lvl]) return false;
 
 
 		if(levelCutoffRepeat > 1 && !haveRepeated)
@@ -971,52 +998,52 @@ void CoarseTracker::debugPlotIDepthMap(float* minID_pt, float* maxID_pt, std::ve
 	{
 		int lvl = 0;
 
-		std::vector<float> allID;
-		for(int i=0;i<h[lvl]*w[lvl];i++)
+	std::vector<float> allID;
+	for(int i=0;i<h[lvl]*w[lvl];i++)
+	{
+		if(idepth[lvl][i] > 0)
+			allID.push_back(idepth[lvl][i]);
+	}
+	std::sort(allID.begin(), allID.end());
+	int n = allID.size()-1;
+	if(n <= 0)
+	{
+		return;
+	}
+
+	float minID_new = allID[(int)(n*0.05)];
+	float maxID_new = allID[(int)(n*0.95)];
+
+	float minID, maxID;
+	minID = minID_new;
+	maxID = maxID_new;
+	if(minID_pt!=0 && maxID_pt!=0)
+	{
+		if(*minID_pt < 0 || *maxID_pt < 0)
 		{
-			if(idepth[lvl][i] > 0)
-				allID.push_back(idepth[lvl][i]);
+			*maxID_pt = maxID;
+			*minID_pt = minID;
 		}
-		std::sort(allID.begin(), allID.end());
-		int n = allID.size()-1;
-		if(n <= 0)
+		else
 		{
-			return;
+			// slowly adapt: change by maximum 10% of old span.
+			float maxChange = 0.3*(*maxID_pt - *minID_pt);
+
+			if(minID < *minID_pt - maxChange)
+				minID = *minID_pt - maxChange;
+			if(minID > *minID_pt + maxChange)
+				minID = *minID_pt + maxChange;
+
+
+			if(maxID < *maxID_pt - maxChange)
+				maxID = *maxID_pt - maxChange;
+			if(maxID > *maxID_pt + maxChange)
+				maxID = *maxID_pt + maxChange;
+
+			*maxID_pt = maxID;
+			*minID_pt = minID;
 		}
-
-		float minID_new = allID[(int)(n*0.05)];
-		float maxID_new = allID[(int)(n*0.95)];
-
-		float minID, maxID;
-		minID = minID_new;
-		maxID = maxID_new;
-		if(minID_pt!=0 && maxID_pt!=0)
-		{
-			if(*minID_pt < 0 || *maxID_pt < 0)
-			{
-				*maxID_pt = maxID;
-				*minID_pt = minID;
-			}
-			else
-			{
-				// slowly adapt: change by maximum 10% of old span.
-				float maxChange = 0.3*(*maxID_pt - *minID_pt);
-
-				if(minID < *minID_pt - maxChange)
-					minID = *minID_pt - maxChange;
-				if(minID > *minID_pt + maxChange)
-					minID = *minID_pt + maxChange;
-
-
-				if(maxID < *maxID_pt - maxChange)
-					maxID = *maxID_pt - maxChange;
-				if(maxID > *maxID_pt + maxChange)
-					maxID = *maxID_pt + maxChange;
-
-				*maxID_pt = maxID;
-				*minID_pt = minID;
-			}
-		}
+	}
 
 		MinimalImageB3 mf(w[lvl], h[lvl]);
 		mf.setBlack();
@@ -1026,26 +1053,42 @@ void CoarseTracker::debugPlotIDepthMap(float* minID_pt, float* maxID_pt, std::ve
 			if(c>255) c=255;
 			mf.at(i) = Vec3b(c,c,c);
 		}
-		int wl = w[lvl];
+	int wl = w[lvl];
 		for(int y=3;y<h[lvl]-3;y++)
-			for(int x=3;x<wl-3;x++)
+		for(int x=3;x<wl-3;x++)
+		{
+			int idx=x+y*wl;
+
+			float sid=0, nid=0;
+			float* bp = idepth[lvl]+idx;
+
+			if(bp[0] > 0) {sid+=bp[0]; nid++;}
+			if(bp[1] > 0) {sid+=bp[1]; nid++;}
+			if(bp[-1] > 0) {sid+=bp[-1]; nid++;}
+			if(bp[wl] > 0) {sid+=bp[wl]; nid++;}
+			if(bp[-wl] > 0) {sid+=bp[-wl]; nid++;}
+
+			if(bp[0] > 0 || nid >= 3)
 			{
-				int idx=x+y*wl;
-				float sid=0, nid=0;
-				float* bp = idepth[lvl]+idx;
+				float id = ((sid / nid)-minID) / ((maxID-minID));
+				mf.setPixelCirc(x,y,makeJet3B(id));
+			} 
+			
+			float side=0, nide=0;
+			float* bpe = idepth_extra+idx;
 
-				if(bp[0] > 0) {sid+=bp[0]; nid++;}
-				if(bp[1] > 0) {sid+=bp[1]; nid++;}
-				if(bp[-1] > 0) {sid+=bp[-1]; nid++;}
-				if(bp[wl] > 0) {sid+=bp[wl]; nid++;}
-				if(bp[-wl] > 0) {sid+=bp[-wl]; nid++;}
-
-				if(bp[0] > 0 || nid >= 3)
-				{
-					float id = ((sid / nid)-minID) / ((maxID-minID));
-					mf.setPixelCirc(x,y,makeJet3B(id));
-				}
+			if(bpe[0] > 0) {side+=bpe[0]; nide++;}
+			if(bpe[1] > 0) {side+=bpe[1]; nide++;}
+			if(bpe[-1] > 0) {side+=bpe[-1]; nide++;}
+			if(bpe[wl] > 0) {side+=bpe[wl]; nide++;}
+			if(bpe[-wl] > 0) {side+=bpe[-wl]; nide++;}
+			
+			else if (bpe[0] > 0 || nide >= 3) 
+			{
+				float ide = ((side / nide)-minID) / ((maxID-minID));
+				mf.setPixelCross(x,y,makeJet3B(ide));
 			}
+		}
 
 
 		for(IOWrap::Output3DWrapper* ow : wraps)
@@ -1053,8 +1096,8 @@ void CoarseTracker::debugPlotIDepthMap(float* minID_pt, float* maxID_pt, std::ve
 
 		if(globalSettings.setting_debugSaveImages)
 		{
-			char buf[1000];
-			snprintf(buf, 1000, "images_out/predicted_%05d_%05d.png", lastRef->shell->id, refFrameID);
+				char buf[1024];
+				snprintf(buf, 1024, "images_out/predicted_%05d_%05d.png", lastRef->shell->id, refFrameID);
 			IOWrap::writeImage(buf,&mf);
 		}
 	}

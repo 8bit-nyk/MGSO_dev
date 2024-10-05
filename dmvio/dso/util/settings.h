@@ -221,7 +221,7 @@ struct GlobalSettings{
     bool setting_disableAllDisplay = true;
     bool setting_use3DGS = false;
     bool setting_outputPC = false;
-    bool setting_logStuff = true;
+    bool setting_logStuff = false;
 
 
 
@@ -241,6 +241,10 @@ struct GlobalSettings{
     bool no_Immature_debugMessage = false; // Immature Point Debug messages
     bool no_Pixel_debugMessage = false; // Pixel Selector Debug messages
     bool no_GT_debugMessage = false; // GT Distance Debug messages
+
+    bool output_outputTraj = true; 
+    bool output_colmapStyle = false; 
+    unsigned int output_trajFreq = 1; 
 
     bool setting_fullResetRequested = false;
 
